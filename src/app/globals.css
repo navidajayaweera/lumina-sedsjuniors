@@ -1,0 +1,304 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-display: "Cinzel", "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Official Lumina '26 6-Tone Midnight Navy & Cobalt Palette */
+  --bg-void: #020817;
+  --navy-950: #001233;
+  --navy-900: #001845;
+  --navy-800: #002855;
+  --cobalt-700: #023e7d;
+  --cobalt-600: #0353a4;
+  --cobalt-500: #0466c8;
+
+  /* Lunar Moonlight Highlights */
+  --lunar-100: #e0f2fe;
+  --lunar-200: #bfdbfe;
+  --lunar-300: #93c5fd;
+
+  /* Nocturnal Card & Glass Gradients */
+  --glass-surface: linear-gradient(
+    166deg,
+    rgba(0, 40, 85, 0.52) 0%,
+    rgba(0, 24, 69, 0.84) 48%,
+    rgba(0, 18, 51, 0.96) 100%
+  );
+  --glass-surface-hover: linear-gradient(
+    160deg,
+    rgba(4, 102, 200, 0.28) 0%,
+    rgba(2, 62, 125, 0.52) 44%,
+    rgba(0, 18, 51, 0.96) 100%
+  );
+  --glass-subtle: linear-gradient(
+    170deg,
+    rgba(0, 40, 85, 0.36) 0%,
+    rgba(0, 18, 51, 0.84) 100%
+  );
+
+  --border-hairline: rgba(147, 197, 253, 0.14);
+  --border-active: rgba(147, 197, 253, 0.44);
+  --specular-top: inset 0 1px 0 rgba(224, 242, 254, 0.16);
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg-void);
+  color: #f8fafc;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: rgba(4, 102, 200, 0.5);
+  color: #f8fafc;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tactile Micro-Grain Noise Layer */
+.noise-overlay {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 200px 200px;
+}
+
+/* Hero Full-Bleed Nocturnal Cobalt-Sapphire Aurora (Official LUMINA '26 Poster Sky) */
+.hero-aurora {
+  background: radial-gradient(
+      ellipse 92% 62% at 50% -10%,
+      rgba(4, 102, 200, 0.78) 0%,
+      rgba(3, 83, 164, 0.52) 32%,
+      rgba(2, 62, 125, 0.30) 56%,
+      rgba(0, 18, 51, 0.16) 76%,
+      transparent 90%
+    ),
+    radial-gradient(
+      ellipse 52% 40% at 16% 8%,
+      rgba(3, 83, 164, 0.44) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 52% 40% at 84% 10%,
+      rgba(4, 102, 200, 0.40) 0%,
+      transparent 72%
+    );
+}
+
+/* Standard Midnight Navy Glass Cards */
+.glass {
+  position: relative;
+  background: var(--glass-surface);
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--specular-top), 0 22px 52px -26px rgba(0, 8, 26, 0.94);
+}
+
+.glass-interactive {
+  position: relative;
+  background: var(--glass-surface);
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--specular-top), 0 22px 52px -26px rgba(0, 8, 26, 0.94);
+  transition: background 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glass-interactive:hover {
+  background: var(--glass-surface-hover);
+  border-color: var(--border-active);
+  box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.30),
+    0 24px 60px -24px rgba(4, 102, 200, 0.48);
+  transform: translateY(-2px);
+}
+
+/* Strong Radiant Cobalt-Sapphire Spotlight Card */
+.card-spotlight {
+  position: relative;
+  background: radial-gradient(
+      ellipse 110% 78% at 50% 0%,
+      rgba(4, 102, 200, 0.68) 0%,
+      rgba(3, 83, 164, 0.42) 38%,
+      rgba(0, 40, 85, 0.72) 68%,
+      rgba(0, 18, 51, 0.98) 95%
+    ),
+    #001233;
+  border: 1px solid rgba(147, 197, 253, 0.44);
+  box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.44),
+    0 24px 70px -22px rgba(4, 102, 200, 0.56);
+}
+
+/* Top-Beam Active Hairline Grid Cell */
+.beam-cell {
+  position: relative;
+  background: rgba(0, 18, 51, 0.86);
+  transition: background 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.beam-cell::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 18%;
+  right: 18%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(191, 219, 254, 0.9),
+    transparent
+  );
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+
+.beam-cell:hover,
+.beam-cell-active {
+  background: radial-gradient(
+      ellipse 84% 64% at 50% 0%,
+      rgba(4, 102, 200, 0.42) 0%,
+      rgba(2, 62, 125, 0.20) 48%,
+      rgba(0, 18, 51, 0.94) 84%
+    ),
+    rgba(0, 18, 51, 0.94);
+}
+
+.beam-cell:hover::before,
+.beam-cell-active::before {
+  opacity: 1;
+}
+
+.glass-subtle {
+  background: var(--glass-subtle);
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  border: 1px solid rgba(147, 197, 253, 0.12);
+  box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.08);
+}
+
+/* Preserved Floating Apple-Style Center Capsule (Harmonized to Official Navy/Cobalt) */
+.glass-capsule {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 40, 85, 0.56) 0%,
+    rgba(0, 18, 51, 0.86) 100%
+  );
+  backdrop-filter: blur(28px) saturate(145%);
+  -webkit-backdrop-filter: blur(28px) saturate(145%);
+  border: 1px solid rgba(147, 197, 253, 0.20);
+  box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.20),
+    0 14px 40px -14px rgba(0, 8, 26, 0.94);
+}
+
+/* Luminous Wordmark: Crisp Lunar Ice-White to Electric Celestial Cobalt (Poster Style) */
+.lumina-wordmark {
+  font-family: var(--font-display), Georgia, serif;
+  background: linear-gradient(180deg, #ffffff 0%, #dbeafe 54%, #60a5fa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 30px rgba(4, 102, 200, 0.55));
+}
+
+/* Strong Electric Cobalt Primary CTA */
+.cta-primary {
+  position: relative;
+  background: linear-gradient(135deg, #2185eb 0%, #0466c8 45%, #023e7d 100%);
+  color: #ffffff;
+  border: 1px solid rgba(191, 219, 254, 0.48);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(0, 18, 51, 0.55),
+    0 12px 34px -8px rgba(4, 102, 200, 0.72);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 260ms ease;
+}
+
+.cta-primary:hover {
+  filter: brightness(1.08);
+  border-color: rgba(224, 242, 254, 0.78);
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68),
+    0 16px 42px -8px rgba(4, 102, 200, 0.88);
+}
+
+.cta-primary:active {
+  transform: translateY(0px) scale(0.985);
+}
+
+/* Active Capsule Tab / Pill Surface */
+.glass-pill-active {
+  background: linear-gradient(
+    145deg,
+    rgba(4, 102, 200, 0.55) 0%,
+    rgba(3, 83, 164, 0.48) 55%,
+    rgba(0, 40, 85, 0.72) 100%
+  );
+  border: 1px solid rgba(147, 197, 253, 0.48);
+  box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.38),
+    0 6px 20px -6px rgba(4, 102, 200, 0.58);
+}
+
+/* Luminous Cobalt-to-Lunar Progress Bar Fill */
+.glass-bar-fill {
+  background: linear-gradient(
+    90deg,
+    #023e7d 0%,
+    #0466c8 56%,
+    #bfdbfe 100%
+  );
+  box-shadow: 0 0 18px rgba(4, 102, 200, 0.62);
+}
+
+/* Icon Badge Surface */
+.icon-glass {
+  background: linear-gradient(
+    155deg,
+    rgba(4, 102, 200, 0.28) 0%,
+    rgba(0, 40, 85, 0.72) 100%
+  );
+  border: 1px solid rgba(147, 197, 253, 0.26);
+  box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.26);
+}
+
+/* Glowing Section Badge Pill */
+.kicker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #dbeafe;
+  background: linear-gradient(
+    180deg,
+    rgba(4, 102, 200, 0.26) 0%,
+    rgba(0, 18, 51, 0.90) 100%
+  );
+  border: 1px solid rgba(147, 197, 253, 0.30);
+  box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.22);
+}
+
+/* Glowing Giant Display Stat Shadow */
+.stat-cobalt-glow {
+  text-shadow: 0 0 42px rgba(4, 102, 200, 0.78),
+    0 0 16px rgba(147, 197, 253, 0.48);
+}
