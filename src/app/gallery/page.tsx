@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Search, Heart, Award } from "lucide-react";
+import { Search, Heart, Award, ArrowRight, Images } from "lucide-react";
 import { OPEN_CATEGORIES } from "@/lib/competition/constants";
 import { useLumina } from "@/lib/data/store";
-import type { GallerySubmission } from "@/lib/data/mockData";
+import type { GallerySubmission } from "@/lib/data/types";
 import {
   DarkroomLightbox,
   getCategoryLabel,
@@ -15,7 +17,8 @@ import { FadeIn, FLUID_EASE } from "@/components/motion/MotionPrimitives";
 type GalleryMode = "ALL" | "SHORTLISTED" | "WINNERS";
 
 export default function GalleryPage() {
-  const { submissions, votedIds, toggleVote } = useLumina();
+  const router = useRouter();
+  const { submissions, votedIds, toggleVote, dataLoading } = useLumina();
   const [mode, setMode] = useState<GalleryMode>("ALL");
   const [trackFilter, setTrackFilter] = useState<"ALL" | "YOUNG" | "OPEN">("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
@@ -37,7 +40,8 @@ export default function GalleryPage() {
       if (mobileOnly && !entry.isMobileCapture) return false;
       if (query.trim()) {
         const q = query.trim().toLowerCase();
-        const hay = `${entry.title} ${entry.photographerName} ${entry.captureLocation} ${entry.cameraModel}`.toLowerCase();
+        const hay =
+          `${entry.title} ${entry.photographerName} ${entry.captureLocation} ${entry.cameraModel}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -47,6 +51,13 @@ export default function GalleryPage() {
   const currentIdx = selected
     ? visibleEntries.findIndex((e) => e.id === selected.id)
     : -1;
+
+  const handleVote = async (id: string) => {
+    const res = await toggleVote(id);
+    if (res.requiresAuth) {
+      router.push("/login?next=/gallery");
+    }
+  };
 
   return (
     <div className="pb-12">
@@ -59,14 +70,12 @@ export default function GalleryPage() {
 
         <FadeIn className="relative mx-auto flex max-w-[1280px] flex-col items-center justify-between gap-6 text-center lg:flex-row lg:text-left">
           <div>
-            <span className="kicker-pill">Darkroom Exhibition</span>
-            <h1 className="mt-4 text-4xl font-bold tracking-[-0.03em] text-white sm:text-5xl">
-              Submission{" "}
-              <span className="text-[#7E98B8]">Gallery</span>
+            <h1 className="text-4xl font-bold tracking-[-0.03em] text-white sm:text-5xl">
+              Submission <span className="text-[#7E98B8]">Gallery</span>
             </h1>
             <p className="mt-2 text-sm text-[#9FB5D1]">
-              Click any frame for uncropped zero-tint darkroom inspection &amp;
-              EXIF telemetry.
+              Verified Sri Lankan astrophotographs with uncropped darkroom
+              inspection &amp; EXIF telemetry.
             </p>
           </div>
 
@@ -155,21 +164,44 @@ export default function GalleryPage() {
           </div>
 
           <div className="relative w-full lg:w-64">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#647D9E]" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8FA8C8]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search title, camera, location..."
-              className="w-full rounded-full border border-blue-200/15 bg-[#001233] py-2 pl-9 pr-4 text-xs text-white placeholder:text-[#647D9E] focus:border-blue-300/50 focus:outline-none"
+              className="w-full rounded-full border border-blue-200/15 bg-[#001233] py-2 pl-9 pr-4 text-xs text-white placeholder:text-[#8FA8C8] focus:border-blue-300/50 focus:outline-none"
             />
           </div>
         </div>
 
         {/* Exhibition Grid */}
-        {visibleEntries.length === 0 ? (
+        {dataLoading ? (
           <div className="glass-subtle mt-10 rounded-3xl p-16 text-center text-sm text-[#9FB5D1]">
-            No entries match your filters.
+            Loading verified submissions...
+          </div>
+        ) : visibleEntries.length === 0 ? (
+          <div className="card-spotlight-hover mt-10 rounded-3xl p-14 text-center">
+            <Images className="mx-auto h-9 w-9 text-blue-300/80" />
+            <h2 className="mt-4 text-lg font-semibold text-white">
+              {submissions.length === 0
+                ? "No Verified Entries Published Yet"
+                : "No Entries Match Your Filters"}
+            </h2>
+            <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[#9FB5D1]">
+              {submissions.length === 0
+                ? "Submitted astrophotographs appear in the exhibition gallery once their unedited RAW files are verified by the Organizing Committee."
+                : "Try adjusting your division, category, or search filter."}
+            </p>
+            <div className="mt-6 flex justify-center">
+              <Link
+                href="/submit"
+                className="cta-primary inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-semibold"
+              >
+                Submit Your Photograph
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -177,7 +209,7 @@ export default function GalleryPage() {
               const voted = votedIds.includes(entry.id);
               return (
                 <FadeIn key={entry.id}>
-                  <article className="glass-interactive group overflow-hidden rounded-3xl p-2.5">
+                  <article className="card-spotlight-hover card-spotlight-soft group rounded-3xl p-2.5">
                     <button
                       type="button"
                       onClick={() => setSelected(entry)}
@@ -193,7 +225,7 @@ export default function GalleryPage() {
                         {entry.awardLabel && mode === "WINNERS" && (
                           <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-amber-300 backdrop-blur-md">
                             <Award className="h-3 w-3" />
-                            Winner
+                            {entry.awardLabel}
                           </span>
                         )}
                       </div>
@@ -215,7 +247,7 @@ export default function GalleryPage() {
 
                       <button
                         type="button"
-                        onClick={() => toggleVote(entry.id)}
+                        onClick={() => void handleVote(entry.id)}
                         className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors ${
                           voted
                             ? "border-blue-300/45 bg-blue-500/20 text-blue-200"

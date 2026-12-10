@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Confirm your Lumina '26 Account</title>
+  </head>
+  <body
+    style="
+      margin: 0;
+      padding: 0;
+      background-color: #020817;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #f8fafc;
+      -webkit-font-smoothing: antialiased;
+    "
+  >
+    <!-- Preheader text (hidden in email body, visible in inbox preview) -->
+    <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all;">
+      Verify your email address to activate your Lumina '26 competitor account and submit your astrophotography entries.
+    </div>
+
+    <table
+      role="presentation"
+      width="100%"
+      cellspacing="0"
+      cellpadding="0"
+      border="0"
+      style="background-color: #020817; padding: 40px 16px;"
+    >
+      <tr>
+        <td align="center">
+          <!-- Main Card Container -->
+          <table
+            role="presentation"
+            width="100%"
+            cellspacing="0"
+            cellpadding="0"
+            border="0"
+            style="
+              max-width: 580px;
+              background-color: #001845;
+              background-image: linear-gradient(166deg, #002855 0%, #001845 48%, #001233 100%);
+              border: 1px solid rgba(147, 197, 253, 0.22);
+              border-radius: 24px;
+              overflow: hidden;
+              box-shadow: 0 24px 60px rgba(0, 8, 26, 0.85);
+            "
+          >
+            <!-- Top Cobalt Accent Bar -->
+            <tr>
+              <td
+                style="
+                  height: 4px;
+                  background: linear-gradient(90deg, #023e7d 0%, #0466c8 50%, #93c5fd 100%);
+                  font-size: 0;
+                  line-height: 0;
+                "
+              >
+                &nbsp;
+              </td>
+            </tr>
+
+            <!-- Header / Brand Lockup -->
+            <tr>
+              <td align="center" style="padding: 36px 32px 20px 32px;">
+                <p
+                  style="
+                    margin: 0 0 8px 0;
+                    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+                    font-size: 11px;
+                    letter-spacing: 2.4px;
+                    text-transform: uppercase;
+                    color: #93c5fd;
+                  "
+                >
+                  SEDS JUNIORS SRI LANKA
+                </p>
+                <h1
+                  style="
+                    margin: 0;
+                    font-family: 'Cinzel', Georgia, 'Times New Roman', serif;
+                    font-size: 32px;
+                    font-weight: 700;
+                    letter-spacing: 3px;
+                    color: #ffffff;
+                  "
+                >
+                  LUMINA &rsquo;26
+                </h1>
+                <p
+                  style="
+                    margin: 8px 0 0 0;
+                    font-size: 13px;
+                    color: #9fb5d1;
+                    letter-spacing: 0.3px;
+                  "
+                >
+                  Astrophotographer of the Year Sri Lanka 2026
+                </p>
+              </td>
+            </tr>
+
+            <!-- Divider -->
+            <tr>
+              <td style="padding: 0 32px;">
+                <div
+                  style="
+                    height: 1px;
+                    background-color: rgba(147, 197, 253, 0.16);
+                    font-size: 0;
+                    line-height: 0;
+                  "
+                >
+                  &nbsp;
+                </div>
+              </td>
+            </tr>
+
+            <!-- Body Content -->
+            <tr>
+              <td style="padding: 32px 32px 24px 32px;">
+                <h2
+                  style="
+                    margin: 0 0 14px 0;
+                    font-size: 20px;
+                    font-weight: 700;
+                    color: #ffffff;
+                    letter-spacing: -0.2px;
+                  "
+                >
+                  Verify your email address
+                </h2>
+                <p
+                  style="
+                    margin: 0 0 18px 0;
+                    font-size: 14px;
+                    line-height: 1.7;
+                    color: #dbeafe;
+                  "
+                >
+                  Welcome to <strong>Lumina &rsquo;26</strong> &mdash; the nationwide virtual astrophotography competition and webinar series organized by <strong>SEDS Juniors Sri Lanka</strong>.
+                </p>
+                <p
+                  style="
+                    margin: 0 0 28px 0;
+                    font-size: 14px;
+                    line-height: 1.7;
+                    color: #9fb5d1;
+                  "
+                >
+                  Please confirm your email address (<span style="color: #e0f2fe;">{{ .Email }}</span>) to activate your competitor account. Once verified, you can sign in to submit your celestial photographs, upload RAW verification files, and track your entry status.
+                </p>
+
+                <!-- Primary CTA Button -->
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+                  <tr>
+                    <td align="center" style="padding: 4px 0 28px 0;">
+                      <a
+                        href="{{ .ConfirmationURL }}"
+                        target="_blank"
+                        style="
+                          display: inline-block;
+                          background-color: #0466c8;
+                          background-image: linear-gradient(135deg, #2185eb 0%, #0466c8 45%, #023e7d 100%);
+                          color: #ffffff;
+                          font-size: 14px;
+                          font-weight: 600;
+                          text-decoration: none;
+                          padding: 14px 34px;
+                          border-radius: 999px;
+                          border: 1px solid rgba(191, 219, 254, 0.5);
+                          letter-spacing: 0.2px;
+                        "
+                      >
+                        Verify Email &amp; Activate Account
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+
+                <!-- Competition Highlights Box -->
+                <table
+                  role="presentation"
+                  width="100%"
+                  cellspacing="0"
+                  cellpadding="0"
+                  border="0"
+                  style="
+                    background-color: rgba(0, 18, 51, 0.72);
+                    border: 1px solid rgba(147, 197, 253, 0.16);
+                    border-radius: 14px;
+                  "
+                >
+                  <tr>
+                    <td style="padding: 16px 20px;">
+                      <p
+                        style="
+                          margin: 0 0 8px 0;
+                          font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+                          font-size: 10px;
+                          letter-spacing: 1.6px;
+                          text-transform: uppercase;
+                          color: #60a5fa;
+                        "
+                      >
+                        KEY COMPETITION DATES
+                      </p>
+                      <p style="margin: 0 0 6px 0; font-size: 13px; color: #dbeafe; line-height: 1.5;">
+                        <strong>Capture Window:</strong> Jan 1 &ndash; Dec 28, 2026
+                      </p>
+                      <p style="margin: 0 0 6px 0; font-size: 13px; color: #dbeafe; line-height: 1.5;">
+                        <strong>Submissions Close:</strong> Dec 28, 2026 (23:59 SLST)
+                      </p>
+                      <p style="margin: 0; font-size: 13px; color: #dbeafe; line-height: 1.5;">
+                        <strong>Divisions:</strong> Young Competition (18 &amp; under) &bull; Open Competition
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+
+                <!-- Fallback Link -->
+                <p
+                  style="
+                    margin: 24px 0 0 0;
+                    font-size: 12px;
+                    line-height: 1.6;
+                    color: #7e98b8;
+                  "
+                >
+                  If the button above doesn&rsquo;t work, copy and paste this link into your browser:
+                </p>
+                <p
+                  style="
+                    margin: 6px 0 0 0;
+                    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+                    font-size: 11px;
+                    line-height: 1.5;
+                    word-break: break-all;
+                    color: #93c5fd;
+                  "
+                >
+                  <a href="{{ .ConfirmationURL }}" style="color: #93c5fd; text-decoration: underline;">
+                    {{ .ConfirmationURL }}
+                  </a>
+                </p>
+              </td>
+            </tr>
+
+            <!-- Footer -->
+            <tr>
+              <td
+                style="
+                  background-color: #001233;
+                  border-top: 1px solid rgba(147, 197, 253, 0.14);
+                  padding: 22px 32px;
+                  text-align: center;
+                "
+              >
+                <p style="margin: 0 0 6px 0; font-size: 12px; color: #9fb5d1;">
+                  Need help? Contact the Organizing Committee at
+                  <a
+                    href="mailto:sedsjuniors@gmail.com"
+                    style="color: #93c5fd; text-decoration: none; font-weight: 500;"
+                  >
+                    sedsjuniors@gmail.com
+                  </a>
+                </p>
+                <p style="margin: 0 0 8px 0; font-size: 11px; color: #647d9e;">
+                  If you did not create a Lumina &rsquo;26 account, you can safely ignore this email.
+                </p>
+                <p style="margin: 0; font-size: 11px; color: #647d9e;">
+                  &copy; 2026 SEDS Juniors Sri Lanka. All rights reserved.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

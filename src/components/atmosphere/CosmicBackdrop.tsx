@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 const STAR_COORDS = [
@@ -23,6 +23,107 @@ const STAR_COORDS = [
 
 export function CosmicBackdrop() {
   const reduced = useReducedMotion();
+  const leadRef = useRef<HTMLDivElement | null>(null);
+  const midRef = useRef<HTMLDivElement | null>(null);
+  const tailRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (
+      reduced ||
+      typeof window === "undefined" ||
+      !window.matchMedia("(pointer: fine)").matches
+    ) {
+      return;
+    }
+
+    const lead = leadRef.current;
+    const mid = midRef.current;
+    const tail = tailRef.current;
+    if (!lead || !mid || !tail) return;
+
+    let active = false;
+    let targetX = window.innerWidth * 0.5;
+    let targetY = window.innerHeight * 0.25;
+
+    let leadX = targetX;
+    let leadY = targetY;
+    let midX = targetX;
+    let midY = targetY;
+    let tailX = targetX;
+    let tailY = targetY;
+    let rafId = 0;
+
+    const tick = () => {
+      leadX += (targetX - leadX) * 0.11;
+      leadY += (targetY - leadY) * 0.11;
+      midX += (leadX - midX) * 0.065;
+      midY += (leadY - midY) * 0.065;
+      tailX += (midX - tailX) * 0.04;
+      tailY += (midY - tailY) * 0.04;
+
+      lead.style.transform = `translate3d(${leadX}px, ${leadY}px, 0) translate(-50%, -50%)`;
+      mid.style.transform = `translate3d(${midX}px, ${midY}px, 0) translate(-50%, -50%)`;
+      tail.style.transform = `translate3d(${tailX}px, ${tailY}px, 0) translate(-50%, -50%)`;
+
+      const settled =
+        Math.abs(targetX - leadX) < 0.2 &&
+        Math.abs(targetY - leadY) < 0.2 &&
+        Math.abs(leadX - midX) < 0.2 &&
+        Math.abs(leadY - midY) < 0.2 &&
+        Math.abs(midX - tailX) < 0.2 &&
+        Math.abs(midY - tailY) < 0.2;
+
+      if (!settled) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
+    };
+
+    const schedule = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+
+      if (!active) {
+        active = true;
+        leadX = midX = tailX = e.clientX;
+        leadY = midY = tailY = e.clientY;
+        lead.style.opacity = "1";
+        mid.style.opacity = "1";
+        tail.style.opacity = "1";
+      }
+
+      targetX = e.clientX;
+      targetY = e.clientY;
+      schedule();
+    };
+
+    const handlePointerLeave = () => {
+      active = false;
+      lead.style.opacity = "0";
+      mid.style.opacity = "0";
+      tail.style.opacity = "0";
+    };
+
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    document.documentElement.addEventListener("mouseleave", handlePointerLeave);
+
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      document.documentElement.removeEventListener(
+        "mouseleave",
+        handlePointerLeave
+      );
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [reduced]);
 
   return (
     <div
@@ -74,6 +175,32 @@ export function CosmicBackdrop() {
         style={{
           background:
             "radial-gradient(circle at 50% 60%, rgba(4, 102, 200, 0.20) 0%, rgba(2, 62, 125, 0.18) 46%, transparent 76%)",
+        }}
+      />
+
+      {/* Site-wide fluid mouse-reactive nebula trail (harmonized with midnight navy/cobalt) */}
+      <div
+        ref={tailRef}
+        className="absolute left-0 top-0 h-[360px] w-[360px] rounded-full opacity-0 blur-[95px] transition-opacity duration-700"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(147, 197, 253, 0.08) 0%, rgba(4, 102, 200, 0.06) 45%, transparent 75%)",
+        }}
+      />
+      <div
+        ref={midRef}
+        className="absolute left-0 top-0 h-[520px] w-[520px] rounded-full opacity-0 blur-[120px] transition-opacity duration-500"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(2, 62, 125, 0.22) 0%, rgba(0, 40, 85, 0.12) 50%, transparent 78%)",
+        }}
+      />
+      <div
+        ref={leadRef}
+        className="absolute left-0 top-0 h-[420px] w-[420px] rounded-full opacity-0 blur-[90px] transition-opacity duration-500"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(4, 102, 200, 0.20) 0%, rgba(3, 83, 164, 0.10) 44%, transparent 74%)",
         }}
       />
 

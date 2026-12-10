@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Minus, Plus } from "lucide-react";
 import { FadeIn, FLUID_EASE } from "@/components/motion/MotionPrimitives";
-import type { AnnouncementItem } from "@/lib/data/mockData";
+import type { AnnouncementItem } from "@/lib/data/types";
 
 type FaqCategory = "GENERAL" | "RULES" | "SUBMISSIONS" | "UPDATES";
 
@@ -53,7 +53,7 @@ const STATIC_FAQS: FaqItem[] = [
     category: "RULES",
     question: "Do I need to upload an unedited RAW file?",
     answer:
-      "Yes. Every entry requires both a final processed JPEG/PNG (max 25 MB) and the untouched camera RAW (.CR2, .CR3, .NEF, .ARW, .DNG, .TIFF) or original smartphone source file (max 150 MB) for private authenticity verification.",
+      "Yes. Every entry requires both a final processed JPEG/PNG (max 25 MB) and the untouched camera RAW (.CR2, .CR3, .NEF, .ARW, .DNG, .TIFF) or original smartphone source file (max 50 MB) for private authenticity verification.",
     tags: ["Mandatory RAW", "EXIF Verified", "Private Audit"],
   },
   {
@@ -163,6 +163,11 @@ export function TabbedFaq({
 
       {/* Numbered Monospace Rows (001) - (00N) */}
       <div className="divide-y divide-blue-200/10">
+        {items.length === 0 && (
+          <div className="py-10 text-center text-sm text-[#7E98B8]">
+            No official announcements published yet.
+          </div>
+        )}
         {items.map((item, idx) => {
           const isOpen = openId === item.id;
           const num = `(${String(idx + 1).padStart(3, "0")})`;
@@ -176,7 +181,7 @@ export function TabbedFaq({
                 className="group flex w-full items-start justify-between gap-4 text-left"
               >
                 <div className="grid flex-1 gap-2 sm:grid-cols-12 sm:items-center sm:gap-6">
-                  <span className="font-mono text-xs tabular-nums text-[#647D9E] sm:col-span-2">
+                  <span className="font-mono text-xs tabular-nums text-[#8FA8C8] sm:col-span-2">
                     {num}
                   </span>
                   <span

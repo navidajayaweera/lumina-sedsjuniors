@@ -2,28 +2,19 @@
 
 import React from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Mail,
-  MessageCircle,
-  Phone,
-} from "lucide-react";
+import { ArrowRight, Mail, Phone } from "lucide-react";
 import {
   OFFICIAL_EMAIL,
   ORGANIZING_COMMITTEE,
-  SOCIAL_CHANNELS,
-  WHATSAPP_COMMUNITY_URL,
 } from "@/lib/competition/constants";
 import { useLumina } from "@/lib/data/store";
 
 export function Footer() {
   const { setDrawerOpen } = useLumina();
-  const leads = ORGANIZING_COMMITTEE.filter((m) => !m.isPlaceholder);
 
   return (
     <footer className="relative mt-20 overflow-hidden bg-[#020817]">
-      {/* Seamless Full-Width Ambient Cobalt Horizon Glow (No Boxy Clipping) */}
+      {/* Seamless Full-Width Ambient Cobalt Horizon Glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
@@ -63,20 +54,18 @@ export function Footer() {
               <ArrowRight className="h-4 w-4" />
             </Link>
             <a
-              href={WHATSAPP_COMMUNITY_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="glass-interactive inline-flex items-center gap-2 rounded-full border-emerald-400/25 px-5 py-2.5 text-xs font-medium text-white hover:border-emerald-300/50 sm:text-sm"
+              href={`mailto:${OFFICIAL_EMAIL}`}
+              className="glass-interactive inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-white sm:text-sm"
             >
-              <MessageCircle className="h-4 w-4 text-emerald-400" />
-              WhatsApp Community
+              <Mail className="h-4 w-4 text-blue-300" />
+              {OFFICIAL_EMAIL}
             </a>
           </div>
         </div>
 
         {/* Main Unified Directory Grid */}
         <div className="grid gap-10 py-10 sm:grid-cols-2 lg:grid-cols-12">
-          {/* Organized by SEDS Juniors + Social Channels */}
+          {/* Organized by SEDS Juniors */}
           <div className="lg:col-span-4">
             <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#7E98B8]">
               Organized by
@@ -88,25 +77,9 @@ export function Footer() {
                 className="h-12 w-auto object-contain"
               />
             </div>
-            <p className="mt-3 text-xs text-[#7E98B8]">
-              SEDS Juniors Sri Lanka ·{" "}
-              <span className="font-mono text-blue-300">#FUTUREPIONEERS</span>
+            <p className="mt-3 text-xs leading-relaxed text-[#7E98B8]">
+              SEDS Juniors, the school-level branch of SEDS Sri Lanka.
             </p>
-
-            <div className="mt-5 flex flex-wrap gap-2">
-              {SOCIAL_CHANNELS.map((social) => (
-                <a
-                  key={social.name}
-                  href={social.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 rounded-full border border-blue-200/15 bg-[#001845]/65 px-3 py-1.5 text-[11px] text-blue-200 transition-colors hover:border-blue-300/45 hover:bg-[#023E7D]/65 hover:text-white"
-                >
-                  {social.name}
-                  <ArrowUpRight className="h-3 w-3" />
-                </a>
-              ))}
-            </div>
           </div>
 
           {/* Quick Links */}
@@ -149,7 +122,7 @@ export function Footer() {
                   href="/team"
                   className="transition-colors hover:text-white"
                 >
-                  Team &amp; Contact
+                  Contact
                 </Link>
               </li>
             </ul>
@@ -175,7 +148,7 @@ export function Footer() {
                   onClick={() => setDrawerOpen(true)}
                   className="transition-colors hover:text-white"
                 >
-                  Track My Entries
+                  My Entries
                 </button>
               </li>
               <li>
@@ -203,9 +176,10 @@ export function Footer() {
               Committee Desk
             </h3>
             <ul className="mt-4 space-y-3 text-xs text-[#9FB5D1]">
-              {leads.map((lead) => (
+              {ORGANIZING_COMMITTEE.map((lead) => (
                 <li key={lead.id}>
                   <p className="font-medium text-white">{lead.name}</p>
+                  <p className="text-[11px] text-[#7E98B8]">{lead.role}</p>
                   <a
                     href={`tel:${lead.phone.replace(/\s+/g, "")}`}
                     className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-[11px] text-blue-300 hover:text-white"
@@ -228,7 +202,7 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Slim Bottom Legal & Capture Window Bar (No Oversized Bottom Logo) */}
+        {/* Bottom Legal & Capture Window Bar */}
         <div className="flex flex-col items-center justify-between gap-2 border-t border-blue-200/10 pt-6 text-[11px] text-[#7E98B8] sm:flex-row">
           <p>© 2026 SEDS Juniors Sri Lanka. All rights reserved.</p>
           <p className="font-mono tabular-nums text-blue-200/85">

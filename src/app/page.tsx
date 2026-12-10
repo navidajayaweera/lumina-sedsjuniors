@@ -24,7 +24,7 @@ import {
 } from "@/components/motion/MotionPrimitives";
 import { JUDGING_RUBRIC } from "@/lib/competition/constants";
 import { useLumina } from "@/lib/data/store";
-import type { GallerySubmission } from "@/lib/data/mockData";
+import type { GallerySubmission } from "@/lib/data/types";
 import { DarkroomLightbox } from "@/components/gallery/DarkroomLightbox";
 import { HeroAuroraStage } from "@/components/home/HeroAuroraStage";
 import { ProcessSpotlight } from "@/components/home/ProcessSpotlight";
@@ -38,7 +38,6 @@ const PILLAR_CARDS = [
     title: "Overview & Webinars",
     summary:
       "Young (≤18) and Open divisions, special awards, timeline, and free Dec 1–20 Zoom modules.",
-    featured: false,
   },
   {
     href: "/rules",
@@ -47,7 +46,6 @@ const PILLAR_CARDS = [
     title: "Rules & Verification",
     summary:
       "Capture window, mandatory unedited RAW verification, permissible stacking, and ethics rules.",
-    featured: false,
   },
   {
     href: "/gallery",
@@ -56,16 +54,14 @@ const PILLAR_CARDS = [
     title: "Exhibition Gallery",
     summary:
       "Browse approved Sri Lankan astrophotographs with full EXIF telemetry and People's Choice voting.",
-    featured: true,
   },
   {
     href: "/team",
     icon: Users,
     tag: "SEDS Juniors OC",
-    title: "Team & Community",
+    title: "Committee & Contact",
     summary:
-      "Direct contacts for the Organizing Committee, official email, and WhatsApp community support.",
-    featured: false,
+      "Direct contacts for the Organizing Committee and official SEDS Juniors email inquiries.",
   },
 ];
 
@@ -74,37 +70,31 @@ const GUARANTEES_GRID = [
     icon: ShieldCheck,
     title: "Single-Division Fairness",
     desc: "Young (≤18) and Open divisions locked per competitor for balanced judging.",
-    featured: false,
   },
   {
     icon: FileCheck2,
     title: "Mandatory RAW Verification",
     desc: "Untouched camera RAW or original smartphone files audited privately.",
-    featured: false,
   },
   {
     icon: Award,
     title: "100-Point Expert Rubric",
     desc: "Scored on Technical Quality, Processing, Composition, and Difficulty.",
-    featured: false,
   },
   {
     icon: Video,
     title: "3 Zoom Masterclasses",
     desc: "Live Dec 1–20 technical webinars with local and international mentors.",
-    featured: false,
   },
   {
     icon: Heart,
     title: "Verified Public Choice",
     desc: "Shortlisted showcase voting (Dec 28 – Jan 1) with strict anti-bot rules.",
-    featured: true,
   },
   {
     icon: Trophy,
     title: "National Recognition",
     desc: "Virtual awarding ceremony (Jan 9) with trophies, keytags, and certificates.",
-    featured: false,
   },
 ];
 
@@ -129,8 +119,7 @@ export default function HomePage() {
       <section className="mx-auto max-w-[1160px] px-4 py-20 sm:px-6">
         <FadeIn className="grid gap-6 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-7">
-            <span className="kicker-pill">Explore Lumina &apos;26</span>
-            <h2 className="mt-4 text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
+            <h2 className="text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
               Built for Sri Lankan{" "}
               <span className="text-[#7E98B8]">
                 students, astronomy clubs, and deep-sky imagers.
@@ -150,45 +139,23 @@ export default function HomePage() {
               <StaggerItem key={card.href}>
                 <Link
                   href={card.href}
-                  className={`group flex h-full flex-col justify-between rounded-3xl p-6 transition-all duration-300 hover:-translate-y-1 ${
-                    card.featured ? "card-spotlight" : "glass-interactive"
-                  }`}
+                  className="card-spotlight-hover group flex h-full flex-col justify-between rounded-3xl p-6"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <div
-                        className={`flex h-11 w-11 items-center justify-center rounded-2xl border ${
-                          card.featured
-                            ? "border-blue-200/40 bg-white/15 text-white"
-                            : "icon-glass text-blue-200"
-                        }`}
-                      >
+                      <div className="icon-glass flex h-11 w-11 items-center justify-center rounded-2xl text-blue-200 transition-colors duration-300 group-hover:border-blue-200/40 group-hover:bg-white/15 group-hover:text-white">
                         <Icon className="h-5 w-5" />
                       </div>
-                      <ArrowUpRight
-                        className={`h-4 w-4 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 ${
-                          card.featured
-                            ? "text-blue-100"
-                            : "text-[#647D9E] group-hover:text-blue-200"
-                        }`}
-                      />
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-[#647D9E] transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-blue-200" />
                     </div>
 
-                    <p
-                      className={`mt-6 font-mono text-[11px] ${
-                        card.featured ? "text-blue-100/90" : "text-blue-300/90"
-                      }`}
-                    >
+                    <p className="mt-6 font-mono text-[11px] text-blue-300/90 transition-colors duration-300 group-hover:text-blue-100/90">
                       {card.tag}
                     </p>
                     <h3 className="mt-2 text-base font-semibold text-white">
                       {card.title}
                     </h3>
-                    <p
-                      className={`mt-2 text-xs leading-relaxed ${
-                        card.featured ? "text-blue-100/80" : "text-[#9FB5D1]"
-                      }`}
-                    >
+                    <p className="mt-2 text-xs leading-relaxed text-[#9FB5D1] transition-colors duration-300 group-hover:text-blue-100/80">
                       {card.summary}
                     </p>
                   </div>
@@ -212,21 +179,15 @@ export default function HomePage() {
                 return (
                   <div
                     key={cell.title}
-                    className={`beam-cell flex flex-col items-center px-7 py-10 text-center ${
-                      cell.featured ? "beam-cell-active" : ""
+                    className={`beam-cell group flex flex-col items-center px-7 py-10 text-center ${
+                      idx < 3 ? "beam-cell-up" : ""
                     } ${idx % 3 !== 2 ? "lg:border-r lg:border-blue-200/10" : ""} ${
                       idx < 3 ? "lg:border-b lg:border-blue-200/10" : ""
                     } ${idx % 2 === 0 ? "sm:border-r sm:border-blue-200/10 lg:border-r" : ""} ${
                       idx < 4 ? "sm:border-b sm:border-blue-200/10" : ""
                     }`}
                   >
-                    <div
-                      className={`flex h-10 w-10 items-center justify-center rounded-xl border ${
-                        cell.featured
-                          ? "border-blue-200/45 bg-[#0466C8]/35 text-white shadow-[0_0_24px_rgba(4,102,200,0.65)]"
-                          : "border-blue-200/15 bg-[#001845] text-blue-300"
-                      }`}
-                    >
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-200/15 bg-[#001845] text-blue-300 transition-all duration-300 group-hover:border-blue-200/45 group-hover:bg-[#0466C8]/35 group-hover:text-white group-hover:shadow-[0_0_24px_rgba(4,102,200,0.65)]">
                       <Icon className="h-4 w-4" />
                     </div>
                     <h3 className="mt-4 text-sm font-semibold text-white">
@@ -249,8 +210,7 @@ export default function HomePage() {
           <div className="relative overflow-hidden rounded-3xl border border-blue-200/15 bg-[#001233]/95 p-8 sm:p-12">
             <div className="grid items-center gap-10 lg:grid-cols-12">
               <div className="lg:col-span-5">
-                <span className="kicker-pill">Judging Precision</span>
-                <h2 className="mt-4 text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
+                <h2 className="text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
                   <span className="text-[#7E98B8]">Transparent</span> Scientific
                   Evaluation{" "}
                   <span className="text-[#7E98B8]">Across Every Frame</span>
@@ -271,7 +231,7 @@ export default function HomePage() {
               </div>
 
               {/* Right: Actual 4-Pillar Rubric Breakdown Card */}
-              <div className="card-spotlight rounded-2xl p-6 sm:p-7 lg:col-span-7">
+              <div className="card-spotlight-hover rounded-2xl p-6 sm:p-7 lg:col-span-7">
                 <div className="flex items-center justify-between border-b border-blue-200/15 pb-3 text-xs">
                   <span className="font-semibold text-white">
                     Official Judging Criteria

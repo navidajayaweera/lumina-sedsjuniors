@@ -4,48 +4,73 @@
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- Enums
-CREATE TYPE public.app_role AS ENUM ('competitor', 'judge', 'admin');
-CREATE TYPE public.competition_track AS ENUM ('YOUNG', 'OPEN');
-CREATE TYPE public.submission_category AS ENUM (
-  'DEEP_SKY',
-  'SOLAR_SYSTEM',
-  'NIGHTSCAPES',
-  'PEOPLE_AND_SPACE',
-  'YOUNG_GENERAL'
-);
-CREATE TYPE public.submission_status AS ENUM (
-  'PENDING_VERIFICATION',
-  'APPROVED',
-  'SHORTLISTED',
-  'DISQUALIFIED',
-  'WITHDRAWN'
-);
-CREATE TYPE public.file_kind AS ENUM ('PROCESSED', 'RAW_VERIFICATION', 'STACKED_MASTER');
-CREATE TYPE public.announcement_tag AS ENUM ('SUBMISSIONS', 'WEBINARS', 'JUDGING', 'RESULTS', 'COMMUNITY');
-CREATE TYPE public.webinar_status AS ENUM ('UPCOMING', 'LIVE', 'RECORDED');
-CREATE TYPE public.award_placement AS ENUM ('CHAMPION', 'WINNER', 'RUNNER_UP', 'SECOND_RUNNER_UP', 'SPECIAL');
+DO $$ BEGIN
+  CREATE TYPE public.app_role AS ENUM ('competitor', 'judge', 'admin');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.competition_track AS ENUM ('YOUNG', 'OPEN');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.submission_category AS ENUM (
+    'DEEP_SKY',
+    'SOLAR_SYSTEM',
+    'NIGHTSCAPES',
+    'PEOPLE_AND_SPACE',
+    'YOUNG_GENERAL'
+  );
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.submission_status AS ENUM (
+    'PENDING_VERIFICATION',
+    'APPROVED',
+    'SHORTLISTED',
+    'DISQUALIFIED',
+    'WITHDRAWN'
+  );
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.file_kind AS ENUM ('PROCESSED', 'RAW_VERIFICATION', 'STACKED_MASTER');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.announcement_tag AS ENUM ('SUBMISSIONS', 'WEBINARS', 'JUDGING', 'RESULTS', 'COMMUNITY');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.webinar_status AS ENUM ('UPCOMING', 'LIVE', 'RECORDED');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.award_placement AS ENUM ('CHAMPION', 'WINNER', 'RUNNER_UP', 'SECOND_RUNNER_UP', 'SPECIAL');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- Sequential entry code generator
+CREATE SEQUENCE IF NOT EXISTS public.submission_code_seq START 1;
 
 -- Role mapping
-CREATE TABLE public.user_roles (
+CREATE TABLE IF NOT EXISTS public.user_roles (
   user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   role public.app_role NOT NULL DEFAULT 'competitor',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Global phase & competition settings
-CREATE TABLE public.competition_settings (
+CREATE TABLE IF NOT EXISTS public.competition_settings (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   phase_override TEXT,
   submissions_open_at TIMESTAMPTZ NOT NULL DEFAULT '2026-12-02T00:00:00+05:30',
   submissions_close_at TIMESTAMPTZ NOT NULL DEFAULT '2026-12-28T23:59:59+05:30',
   voting_close_at TIMESTAMPTZ NOT NULL DEFAULT '2027-01-01T23:59:59+05:30',
   results_publish_at TIMESTAMPTZ NOT NULL DEFAULT '2027-01-08T18:00:00+05:30',
-  whatsapp_community_url TEXT NOT NULL DEFAULT 'https://chat.whatsapp.com/placeholder-lumina26',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Competitor profiles (PII protected by RLS)
-CREATE TABLE public.competitors (
+CREATE TABLE IF NOT EXISTS public.competitors (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   full_name TEXT NOT NULL,
   date_of_birth DATE NOT NULL,
@@ -59,7 +84,7 @@ CREATE TABLE public.competitors (
 );
 
 -- Submissions
-CREATE TABLE public.submissions (
+CREATE TABLE IF NOT EXISTS public.submissions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   entry_code TEXT NOT NULL UNIQUE,
   competitor_id UUID NOT NULL REFERENCES public.competitors(id) ON DELETE CASCADE,
@@ -75,7 +100,7 @@ CREATE TABLE public.submissions (
   astroprocessor_opt_in BOOLEAN NOT NULL DEFAULT false,
   camera_model TEXT NOT NULL,
   optics_model TEXT NOT NULL,
-  focal_length_mm NUMERIC(7, 2),
+  focal_length_mm TEXT,
   mount_tracker TEXT,
   iso TEXT,
   shutter_exposure TEXT NOT NULL,
@@ -92,12 +117,12 @@ CREATE TABLE public.submissions (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE INDEX idx_submissions_competitor ON public.submissions(competitor_id);
-CREATE INDEX idx_submissions_status ON public.submissions(status);
-CREATE INDEX idx_submissions_track_cat ON public.submissions(track, category);
+CREATE INDEX IF NOT EXISTS idx_submissions_competitor ON public.submissions(competitor_id);
+CREATE INDEX IF NOT EXISTS idx_submissions_status ON public.submissions(status);
+CREATE INDEX IF NOT EXISTS idx_submissions_track_cat ON public.submissions(track, category);
 
 -- Submission files (processed public vs private RAW/master)
-CREATE TABLE public.submission_files (
+CREATE TABLE IF NOT EXISTS public.submission_files (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   submission_id UUID NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
   file_kind public.file_kind NOT NULL,
@@ -113,7 +138,7 @@ CREATE TABLE public.submission_files (
 );
 
 -- 100-Point Rubric Marks
-CREATE TABLE public.judge_scores (
+CREATE TABLE IF NOT EXISTS public.judge_scores (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   submission_id UUID NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
   judge_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -130,7 +155,7 @@ CREATE TABLE public.judge_scores (
 );
 
 -- Official Awards
-CREATE TABLE public.awards (
+CREATE TABLE IF NOT EXISTS public.awards (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   track public.competition_track NOT NULL,
   category public.submission_category,
@@ -142,7 +167,7 @@ CREATE TABLE public.awards (
 );
 
 -- People's Choice Public Votes
-CREATE TABLE public.public_votes (
+CREATE TABLE IF NOT EXISTS public.public_votes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   submission_id UUID NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
   voter_key TEXT NOT NULL,
@@ -151,8 +176,8 @@ CREATE TABLE public.public_votes (
   UNIQUE (submission_id, voter_key)
 );
 
--- Live Mission Control Announcements
-CREATE TABLE public.announcements (
+-- Live Announcements
+CREATE TABLE IF NOT EXISTS public.announcements (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title TEXT NOT NULL,
   body TEXT NOT NULL,
@@ -165,7 +190,7 @@ CREATE TABLE public.announcements (
 );
 
 -- Speakers & Educational Webinars
-CREATE TABLE public.speakers (
+CREATE TABLE IF NOT EXISTS public.speakers (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
   role_title TEXT NOT NULL,
@@ -177,13 +202,13 @@ CREATE TABLE public.speakers (
   social_url TEXT
 );
 
-CREATE TABLE public.webinars (
+CREATE TABLE IF NOT EXISTS public.webinars (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  module_code TEXT NOT NULL,
+  module_code TEXT NOT NULL UNIQUE,
   title TEXT NOT NULL,
   description TEXT NOT NULL,
-  scheduled_start TIMESTAMPTZ NOT NULL,
-  scheduled_end TIMESTAMPTZ NOT NULL,
+  scheduled_start TIMESTAMPTZ,
+  scheduled_end TIMESTAMPTZ,
   status public.webinar_status NOT NULL DEFAULT 'UPCOMING',
   zoom_url TEXT,
   youtube_replay_url TEXT,
@@ -192,7 +217,7 @@ CREATE TABLE public.webinars (
 );
 
 -- Audit Logs
-CREATE TABLE public.audit_logs (
+CREATE TABLE IF NOT EXISTS public.audit_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   actor_id UUID REFERENCES auth.users(id),
   action TEXT NOT NULL,
@@ -202,7 +227,7 @@ CREATE TABLE public.audit_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Trigger: Enforce single-division lock, Young <=18 eligibility, and entry quotas
+-- Trigger: Auto-generate entry_code, enforce single-division lock, Young <=18 eligibility, and entry quotas
 CREATE OR REPLACE FUNCTION public.enforce_submission_rules()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -212,14 +237,20 @@ DECLARE
   v_dob DATE;
   v_locked public.competition_track;
   v_count INTEGER;
+  v_phase_override TEXT;
   v_open_at TIMESTAMPTZ;
   v_close_at TIMESTAMPTZ;
+  v_seq BIGINT;
+  v_track_tag TEXT;
+  v_cat_tag TEXT;
 BEGIN
-  SELECT submissions_open_at, submissions_close_at
-  INTO v_open_at, v_close_at
+  SELECT phase_override, submissions_open_at, submissions_close_at
+  INTO v_phase_override, v_open_at, v_close_at
   FROM public.competition_settings WHERE id = 1;
 
-  IF now() < v_open_at OR now() > v_close_at THEN
+  IF v_phase_override IS DISTINCT FROM 'SUBMISSIONS_OPEN'
+     AND v_phase_override IS DISTINCT FROM 'CLOSING_SOON'
+     AND (now() < v_open_at OR now() > v_close_at) THEN
     RAISE EXCEPTION 'Submissions are currently closed outside the official competition window.';
   END IF;
 
@@ -265,6 +296,19 @@ BEGIN
     END IF;
   END IF;
 
+  IF NEW.entry_code IS NULL OR btrim(NEW.entry_code) = '' THEN
+    v_seq := nextval('public.submission_code_seq');
+    v_track_tag := CASE WHEN NEW.track = 'YOUNG' THEN 'YNG' ELSE 'OPN' END;
+    v_cat_tag := CASE NEW.category
+      WHEN 'DEEP_SKY' THEN 'DSO'
+      WHEN 'SOLAR_SYSTEM' THEN 'SOL'
+      WHEN 'NIGHTSCAPES' THEN 'NGT'
+      WHEN 'PEOPLE_AND_SPACE' THEN 'PAS'
+      ELSE 'GEN'
+    END;
+    NEW.entry_code := 'LUM26-' || v_track_tag || '-' || v_cat_tag || '-' || lpad(v_seq::text, 3, '0');
+  END IF;
+
   IF v_locked IS NULL THEN
     UPDATE public.competitors
     SET locked_track = NEW.track, updated_at = now()
@@ -275,6 +319,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_enforce_submission_rules ON public.submissions;
 CREATE TRIGGER trg_enforce_submission_rules
   BEFORE INSERT ON public.submissions
   FOR EACH ROW

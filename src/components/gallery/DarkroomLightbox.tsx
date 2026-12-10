@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   X,
@@ -12,7 +13,7 @@ import {
   Share2,
   Check,
 } from "lucide-react";
-import type { GallerySubmission } from "@/lib/data/mockData";
+import type { GallerySubmission } from "@/lib/data/types";
 import { OPEN_CATEGORIES } from "@/lib/competition/constants";
 import { useLumina } from "@/lib/data/store";
 import { FLUID_EASE } from "@/components/motion/MotionPrimitives";
@@ -25,7 +26,7 @@ interface DarkroomLightboxProps {
 }
 
 export function getCategoryLabel(entry: GallerySubmission): string {
-  if (entry.track === "YOUNG") return `Young · ${entry.subjectTag}`;
+  if (entry.track === "YOUNG") return `Young · ${entry.subjectTag || "General"}`;
   const found = OPEN_CATEGORIES.find((c) => c.id === entry.category);
   return found ? found.shortName : entry.subjectTag;
 }
@@ -36,6 +37,7 @@ export function DarkroomLightbox({
   onPrev,
   onNext,
 }: DarkroomLightboxProps) {
+  const router = useRouter();
   const { votedIds, toggleVote } = useLumina();
   const [zoomed, setZoomed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -64,6 +66,15 @@ export function DarkroomLightbox({
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // ignore clipboard error
+    }
+  };
+
+  const handleVote = async () => {
+    if (!entry) return;
+    const res = await toggleVote(entry.id);
+    if (res.requiresAuth) {
+      onClose();
+      router.push(`/login?next=${encodeURIComponent(`/gallery/${entry.id}`)}`);
     }
   };
 
@@ -168,43 +179,43 @@ export function DarkroomLightbox({
 
               <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-blue-200/10 pt-5 text-xs">
                 <div>
-                  <dt className="text-[#647D9E]">Location</dt>
+                  <dt className="text-[#8FA8C8]">Location</dt>
                   <dd className="mt-0.5 text-slate-200">
                     {entry.captureLocation}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[#647D9E]">Date</dt>
+                  <dt className="text-[#8FA8C8]">Date</dt>
                   <dd className="mt-0.5 font-mono tabular-nums text-slate-200">
                     {entry.captureDate}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[#647D9E]">Camera</dt>
+                  <dt className="text-[#8FA8C8]">Camera</dt>
                   <dd className="mt-0.5 font-mono text-slate-200">
                     {entry.cameraModel}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[#647D9E]">Optics</dt>
+                  <dt className="text-[#8FA8C8]">Optics</dt>
                   <dd className="mt-0.5 font-mono text-slate-200">
                     {entry.opticsModel}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[#647D9E]">Exposure</dt>
+                  <dt className="text-[#8FA8C8]">Exposure</dt>
                   <dd className="mt-0.5 font-mono tabular-nums text-slate-200">
                     {entry.shutterExposure}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[#647D9E]">ISO / Aperture</dt>
+                  <dt className="text-[#8FA8C8]">ISO / Aperture</dt>
                   <dd className="mt-0.5 font-mono tabular-nums text-slate-200">
                     {entry.iso} · {entry.apertureF}
                   </dd>
                 </div>
                 <div className="col-span-2">
-                  <dt className="text-[#647D9E]">Software</dt>
+                  <dt className="text-[#8FA8C8]">Software</dt>
                   <dd className="mt-0.5 text-slate-300">
                     {entry.processingSoftware}
                   </dd>
@@ -215,7 +226,7 @@ export function DarkroomLightbox({
             <div className="mt-6 flex items-center gap-2.5 border-t border-blue-200/10 pt-5">
               <button
                 type="button"
-                onClick={() => toggleVote(entry.id)}
+                onClick={() => void handleVote()}
                 className={`inline-flex flex-1 items-center justify-center gap-2 rounded-full border px-4 py-2.5 text-xs font-medium transition-colors ${
                   votedIds.includes(entry.id)
                     ? "border-blue-300/50 bg-[#0466C8]/30 text-blue-100"

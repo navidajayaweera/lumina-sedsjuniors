@@ -15,10 +15,6 @@ export type SubmissionStatus =
   | "DISQUALIFIED"
   | "WITHDRAWN";
 
-export const WHATSAPP_COMMUNITY_URL =
-  process.env.NEXT_PUBLIC_WHATSAPP_URL ||
-  "https://chat.whatsapp.com/placeholder-lumina26";
-
 export const OFFICIAL_EMAIL = "sedsjuniors@gmail.com";
 
 export const CAPTURE_WINDOW = {
@@ -58,9 +54,9 @@ export const ALLOWED_MASTER_EXTENSIONS = [
   ".png",
 ];
 
-export const MAX_PROCESSED_BYTES = 25 * 1024 * 1024;
-export const MAX_RAW_BYTES = 150 * 1024 * 1024;
-export const MAX_MASTER_BYTES = 200 * 1024 * 1024;
+export const MAX_PROCESSED_BYTES = 25 * 1024 * 1024; // 25 MB
+export const MAX_RAW_BYTES = 50 * 1024 * 1024; // 50 MB (Supabase Storage limit)
+export const MAX_MASTER_BYTES = 50 * 1024 * 1024; // 50 MB
 
 export const OPEN_CATEGORIES: {
   id: OpenCategory;
@@ -74,32 +70,32 @@ export const OPEN_CATEGORIES: {
     name: "Deep Sky Imaging",
     shortName: "Deep Sky",
     description:
-      "Galaxies, star clusters, nebulae, and all deep-sky objects beyond our solar system.",
-    awards: ["Category Winner", "Runner-up", "2nd Runner-up"],
+      "Galaxies, star clusters, nebulae, and all deep-sky objects (DSO).",
+    awards: ["Category Best Photograph", "Runner-up", "2nd Runner-up"],
   },
   {
     id: "SOLAR_SYSTEM",
-    name: "Lunar, Solar & Planetary Imaging",
+    name: "Lunar / Solar & Planetary Imaging",
     shortName: "Solar System",
     description:
-      "Moon, Sun (with certified safety filters), planets, asteroids, alignments, comets, and meteors.",
-    awards: ["Category Winner", "Runner-up", "2nd Runner-up"],
+      "Moon, Sun (with appropriate filters), planets, asteroids, alignments, comets, and meteors.",
+    awards: ["Category Best Photograph", "Runner-up", "2nd Runner-up"],
   },
   {
     id: "NIGHTSCAPES",
     name: "Nightscapes",
     shortName: "Nightscapes",
     description:
-      "Wide-field imaging, Milky Way core, constellations, and star trails integrated with terrestrial landscapes.",
-    awards: ["Category Winner", "Runner-up", "2nd Runner-up"],
+      "Wide-field imaging, Milky Way, constellations, star trails, and celestial events integrated with terrestrial landscapes.",
+    awards: ["Category Best Photograph", "Runner-up", "2nd Runner-up"],
   },
   {
     id: "PEOPLE_AND_SPACE",
     name: "People and Space",
     shortName: "People & Space",
     description:
-      "Human presence, astronomical instrumentation, ISS transits, and light pollution awareness.",
-    awards: ["Category Winner", "Runner-up", "2nd Runner-up"],
+      "Man-made structures/activities and astronomy, ISS transits/passes, and light pollution.",
+    awards: ["Category Best Photograph", "Runner-up", "2nd Runner-up"],
   },
 ];
 
@@ -116,19 +112,18 @@ export const SPECIAL_OPEN_AWARDS = [
     id: "MOST_POPULAR",
     title: "Most Popular Photograph",
     detail:
-      "Evaluated through verified public choice engagement between Dec 28, 2026 and Jan 1, 2027.",
+      "Public Choice award evaluated via public voting between December 28, 2026 and January 1, 2027.",
   },
   {
     id: "BEST_MOBILE",
     title: "Best Mobile Photograph",
-    detail:
-      "Exclusively recognizes astrophotographs captured solely using smartphone camera hardware.",
+    detail: "Recognizes the best mobile astrophotography entry.",
   },
   {
     id: "BEST_ASTROPROCESSOR",
     title: "Best Astroprocessor of the Year",
     detail:
-      "Awarded for technical mastery in calibration, stacking, noise reduction, and natural color preservation.",
+      "Awarded for the best astrophotography pre- and post-processing discipline.",
   },
 ] as const;
 
@@ -145,102 +140,126 @@ export const JUDGING_RUBRIC = [
     title: "Processing Skill",
     maxPoints: 25,
     focus:
-      "Natural color balance, detail retrieval, and absence of over-sharpening halos or artifacts.",
+      "Natural color balance, detail retrieval, and lack of processing artifacts/halos.",
   },
   {
     key: "composition_aesthetics",
     title: "Composition & Aesthetics",
     maxPoints: 25,
     focus:
-      "Framing, foreground alignment for nightscapes, visual impact, and creative balance.",
+      "Framing, foreground alignment (for nightscapes), visual impact, and creativity.",
   },
   {
     key: "difficulty_execution",
     title: "Difficulty & Execution",
     maxPoints: 20,
     focus:
-      "Target challenge, equipment constraints, sky conditions, and acquisition depth.",
+      "Target challenge, equipment constraints, acquisition conditions, and detail depth.",
   },
 ] as const;
 
 export const PERMISSIBLE_PROCESSING = [
   "Basic exposure, contrast, white balance, and tone curve adjustments",
-  "Image stacking using light, dark, flat, and bias calibration frames",
-  "Star reduction, background gradient flattening, and noise reduction",
-  "Cropping and optical lens distortion correction",
+  "Image stacking (light, dark, flat, and bias frames) to reduce noise",
+  "Star reduction, background flattening, and noise reduction techniques",
+  "Cropping and lens distortion correction",
 ] as const;
 
 export const PROHIBITED_PROCESSING = [
-  "Adding celestial objects not present in the original exposure (e.g., pasted Moon or Milky Way)",
-  "AI scene generation, generative fill, or synthetic star/nebula fabrication",
-  "Using third-party stock data or remote commercial observatories (e.g., iTelescope, Chilescope)",
+  "Adding celestial objects not present in the original exposure (e.g., pasting a fake Moon or Milky Way into a landscape)",
+  "AI-based scene generation or generative fill",
+  "Use of stock photos or third-party telescope data (e.g., remote commercial observatories like iTelescope or Chilescope)",
   "Extreme over-manipulation that creates scientifically inaccurate features",
+] as const;
+
+export const OFFICIAL_WEBINAR_MODULES = [
+  {
+    id: "module-1",
+    moduleCode: "Module 1",
+    title: "Foundations of Astrophotography",
+    description:
+      "Equipment selection (DSLR, Mirrorless, Smartphone, Telescopes), tripod setups, exposure dynamics, and focusing techniques.",
+  },
+  {
+    id: "module-2",
+    moduleCode: "Module 2",
+    title: "Deep-Sky & Solar System Imaging",
+    description:
+      "Planetary capturing, tracking mounts, polar alignment, and exposure calibration.",
+  },
+  {
+    id: "module-3",
+    moduleCode: "Module 3",
+    title: "Post-Processing & Data Reduction",
+    description:
+      "Stacking algorithms, noise reduction, color calibration, stretch techniques, and ethics in processing.",
+  },
 ] as const;
 
 export const TIMELINE_MILESTONES = [
   {
     id: "concept",
-    title: "Concept, Requisition & Documentation",
+    title: "Concept & Requisition",
     startDate: "2026-11-12",
     endDate: "2026-11-24",
     dateLabel: "Nov 12 – Nov 24, 2026",
-    deliverable: "Approved Proposal & Competition Framework",
+    deliverable: "Approved Proposal & Requisition Form",
   },
   {
     id: "pr-launch",
-    title: "PR Campaign & Registration Opening",
+    title: "PR Campaign Launch",
     startDate: "2026-11-30",
     endDate: "2026-12-02",
     dateLabel: "Nov 30 – Dec 02, 2026",
-    deliverable: "Official Launch & Registration Access",
+    deliverable: "Promotional Flyers & Registration Forms",
   },
   {
     id: "webinars",
-    title: "Educational Webinar Series via Zoom",
+    title: "Educational Webinars",
     startDate: "2026-12-01",
     endDate: "2026-12-20",
     dateLabel: "Dec 01 – Dec 20, 2026",
-    deliverable: "Three Technical Modules with Local & International Speakers",
+    deliverable: "3 Tech Sessions via Zoom",
   },
   {
     id: "submissions",
-    title: "Official Submission Window",
+    title: "Submissions Window",
     startDate: "2026-12-02",
     endDate: "2026-12-28",
     dateLabel: "Dec 02 – Dec 28, 2026",
-    deliverable: "Digital Submission Intake & RAW Verification (Closes Dec 28)",
+    deliverable: "Digital Submission Intake Portal",
   },
   {
     id: "voting",
-    title: "Public Choice Voting Window",
+    title: "Public Voting Window",
     startDate: "2026-12-28",
     endDate: "2027-01-01",
     dateLabel: "Dec 28, 2026 – Jan 01, 2027",
-    deliverable: "Shortlisted Exhibition & People's Choice Selection",
+    deliverable: "Social Media Engagement Track",
   },
   {
     id: "judging",
-    title: "Expert Panel Evaluation",
+    title: "Panel Evaluation",
     startDate: "2026-12-28",
     endDate: "2027-01-04",
     dateLabel: "Dec 28, 2026 – Jan 04, 2027",
-    deliverable: "100-Point Marksheet Verification & RAW Audits",
+    deliverable: "Verified Marksheets & Judge Feedback",
   },
   {
     id: "results",
-    title: "Official Winners Announcement",
+    title: "Results Announcement",
     startDate: "2027-01-08",
     endDate: "2027-01-08",
     dateLabel: "Jan 08, 2027",
-    deliverable: "Astrophotographer of the Year Sri Lanka 2026 Reveal",
+    deliverable: "Winners Announcement Flyer",
   },
   {
     id: "ceremony",
-    title: "Virtual Awarding Ceremony & Wrap-Up",
+    title: "Official Conclusion",
     startDate: "2027-01-09",
     endDate: "2027-01-09",
     dateLabel: "Jan 09, 2027",
-    deliverable: "Certificates, Keytags, Trophies & Official Conclusion",
+    deliverable: "Certificate Distribution & Event Wrap-up",
   },
 ] as const;
 
@@ -251,9 +270,6 @@ export const ORGANIZING_COMMITTEE = [
     role: "Event Manager / Project Chairman",
     phone: "+94 75 610 8277",
     email: OFFICIAL_EMAIL,
-    responsibility:
-      "Overall competition governance, partner coordination, and awards execution.",
-    isPlaceholder: false,
   },
   {
     id: "navida",
@@ -261,52 +277,6 @@ export const ORGANIZING_COMMITTEE = [
     role: "Secretary / Chapter Chairman",
     phone: "+94 77 635 5059",
     email: OFFICIAL_EMAIL,
-    responsibility:
-      "SEDS Juniors administration, judging panel logistics, and participant communications.",
-    isPlaceholder: false,
-  },
-  {
-    id: "oc-tech",
-    name: "Organizing Committee — Technical Lead",
-    role: "Submission Portal & RAW Verification",
-    phone: "Contact via official email",
-    email: OFFICIAL_EMAIL,
-    responsibility:
-      "EXIF telemetry verification, file format support, and portal troubleshooting.",
-    isPlaceholder: true,
-  },
-  {
-    id: "oc-webinars",
-    name: "Organizing Committee — Outreach & Webinars",
-    role: "Webinar Series & School Liaison",
-    phone: "Contact via official email",
-    email: OFFICIAL_EMAIL,
-    responsibility:
-      "Zoom session coordination, school astronomy club onboarding, and WhatsApp community.",
-    isPlaceholder: true,
-  },
-] as const;
-
-export const SOCIAL_CHANNELS = [
-  {
-    name: "YouTube",
-    handle: "SEDS Sri Lanka",
-    href: "https://www.youtube.com/@SEDSSriLanka",
-  },
-  {
-    name: "Instagram",
-    handle: "@sedsjuniors",
-    href: "https://www.instagram.com/",
-  },
-  {
-    name: "X (Twitter)",
-    handle: "@SEDSSriLanka",
-    href: "https://x.com/",
-  },
-  {
-    name: "LinkedIn",
-    handle: "SEDS Sri Lanka",
-    href: "https://www.linkedin.com/",
   },
 ] as const;
 

@@ -111,7 +111,7 @@ export const step3TelemetrySchema = z.object({
   rawFileSize: z
     .number()
     .positive()
-    .max(MAX_RAW_BYTES, "Verification file must be 150 MB or smaller."),
+    .max(MAX_RAW_BYTES, "Verification file must be 50 MB or smaller."),
   masterFileName: z.string().optional(),
   cameraModel: z.string().trim().min(2, "Enter your camera or smartphone model."),
   opticsModel: z.string().trim().min(2, "Enter your lens or telescope."),

@@ -24,10 +24,9 @@ export function HomeTimeline() {
   });
 
   return (
-    <section className="mx-auto max-w-[1040px] px-4 py-20 sm:px-6">
+    <section className="mx-auto max-w-[960px] px-4 py-14 sm:px-6">
       <FadeIn className="text-center">
-        <span className="kicker-pill">Mission Schedule</span>
-        <h2 className="mt-4 text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
+        <h2 className="text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
           Competition <span className="text-[#7E98B8]">Timeline</span>
         </h2>
         <p className="mt-2 font-mono text-xs text-blue-300/90">
@@ -35,7 +34,7 @@ export function HomeTimeline() {
         </p>
       </FadeIn>
 
-      <div ref={containerRef} className="relative mt-14">
+      <div ref={containerRef} className="relative mt-9">
         {/* Static Hairline Spine Track */}
         <div
           aria-hidden="true"
@@ -52,7 +51,7 @@ export function HomeTimeline() {
           className="absolute bottom-4 left-4 top-4 w-[2px] rounded-full bg-gradient-to-b from-[#023E7D] via-[#0466C8] to-[#E0F2FE] shadow-[0_0_20px_rgba(4,102,200,0.85)] md:left-1/2 md:-translate-x-1/2"
         />
 
-        <div className="space-y-5 md:space-y-7">
+        <div className="space-y-3 md:space-y-3.5">
           {TIMELINE_MILESTONES.map((item, idx) => {
             const status = getMilestoneStatus(item.startDate, item.endDate);
             const isLeft = idx % 2 === 0;
@@ -103,15 +102,11 @@ export function HomeTimeline() {
 
                 {/* Milestone Card */}
                 <div
-                  className={`w-full md:w-[calc(50%-2.25rem)] ${
+                  className={`w-full md:w-[calc(50%-1.75rem)] ${
                     isLeft ? "md:text-right" : "md:text-left"
                   }`}
                 >
-                  <div
-                    className={`group relative overflow-hidden rounded-2xl p-5 sm:p-6 transition-all duration-300 ${
-                      isActive ? "card-spotlight" : "glass-interactive"
-                    }`}
-                  >
+                  <div className="card-spotlight-hover card-spotlight-soft group rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4">
                     <div
                       className={`flex items-center gap-2.5 ${
                         isLeft ? "md:justify-end" : "md:justify-start"
@@ -121,16 +116,17 @@ export function HomeTimeline() {
                         {item.dateLabel}
                       </span>
                       {isActive && (
-                        <span className="rounded-full border border-blue-200/45 bg-[#0466C8]/40 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-blue-200">
+                          <span className="h-1.5 w-1.5 rounded-full bg-blue-300" />
                           Active
                         </span>
                       )}
                     </div>
 
-                    <h3 className="mt-2 text-sm font-semibold text-white sm:text-base">
+                    <h3 className="mt-1.5 text-sm font-semibold text-white">
                       {item.title}
                     </h3>
-                    <p className="mt-1 text-xs text-[#9FB5D1]">
+                    <p className="mt-0.5 text-xs text-[#9FB5D1]">
                       {item.deliverable}
                     </p>
                   </div>
@@ -141,7 +137,7 @@ export function HomeTimeline() {
         </div>
       </div>
 
-      <FadeIn className="mt-12 flex justify-center">
+      <FadeIn className="mt-8 flex justify-center">
         <Link
           href="/overview#webinars"
           className="glass-interactive inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-medium text-blue-200 hover:text-white"

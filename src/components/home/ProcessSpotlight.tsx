@@ -40,7 +40,7 @@ const PROCESS_STEPS = [
       "Every submission pairs your final high-resolution JPEG/PNG with the original untouched camera RAW or untouched smartphone file so our committee can verify authenticity privately.",
     tags: [
       "Final processed JPEG or PNG (max 25 MB)",
-      "Untouched RAW / original JPG (max 150 MB)",
+      "Untouched RAW / original JPG (max 50 MB)",
       "Automatic EXIF telemetry prefill",
       "Single-division lock (Young or Open)",
     ],
@@ -48,7 +48,7 @@ const PROCESS_STEPS = [
     specBadge: "STAGE 02",
     specs: [
       { label: "Processed File", value: "High-res JPEG / PNG · max 25 MB" },
-      { label: "RAW Verification", value: "CR2, CR3, NEF, ARW, DNG, TIFF, Orig JPG · max 150 MB" },
+      { label: "RAW Verification", value: "CR2, CR3, NEF, ARW, DNG, TIFF, Orig JPG · max 50 MB" },
       { label: "Young Track Quota", value: "Age ≤ 18 · up to 5 entries total" },
       { label: "Open Track Quota", value: "All ages · up to 3 / category (12 max)" },
     ],
@@ -85,8 +85,7 @@ export function ProcessSpotlight() {
   return (
     <section className="mx-auto max-w-[1120px] px-4 py-20 sm:px-6">
       <FadeIn className="text-center">
-        <span className="kicker-pill">How Lumina &apos;26 Works</span>
-        <h2 className="mx-auto mt-5 max-w-2xl text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
+        <h2 className="mx-auto max-w-2xl text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
           <span className="text-[#7E98B8]">From</span> Night-Sky Capture{" "}
           <span className="text-[#7E98B8]">to</span> National Recognition
         </h2>
@@ -158,15 +157,7 @@ export function ProcessSpotlight() {
 
       {/* Connected Midnight-Navy Competition Briefing Split-Pane */}
       <FadeIn delay={0.08} className="mt-8">
-        <div className="relative overflow-hidden rounded-3xl border border-blue-200/15 bg-[#001233]/95 shadow-[0_24px_80px_-28px_rgba(4,102,200,0.45)]">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-28"
-            style={{
-              background:
-                "radial-gradient(ellipse 60% 100% at 50% 0%, rgba(4, 102, 200, 0.28) 0%, transparent 78%)",
-            }}
-          />
+        <div className="relative overflow-hidden rounded-3xl border border-blue-200/15 bg-[#001233]/95">
 
           <AnimatePresence mode="wait">
             <motion.div
@@ -210,7 +201,7 @@ export function ProcessSpotlight() {
                   <span className="font-semibold text-white">
                     {current.specHeading}
                   </span>
-                  <span className="rounded-full border border-blue-300/30 bg-[#0466C8]/25 px-2.5 py-0.5 font-mono text-[10px] text-blue-100">
+                  <span className="font-mono text-[11px] text-blue-300/90">
                     {current.specBadge}
                   </span>
                 </div>
@@ -219,9 +210,9 @@ export function ProcessSpotlight() {
                   {current.specs.map((spec) => (
                     <div
                       key={spec.label}
-                      className="rounded-2xl border border-blue-200/10 bg-[#001233]/80 px-4 py-3.5"
+                      className="card-spotlight-hover card-spotlight-soft rounded-2xl px-4 py-3.5"
                     >
-                      <dt className="font-mono text-[11px] uppercase tracking-wider text-[#647D9E]">
+                      <dt className="font-mono text-[11px] uppercase tracking-wider text-[#8FA8C8]">
                         {spec.label}
                       </dt>
                       <dd className="mt-1 text-sm font-medium text-blue-50">

@@ -126,14 +126,14 @@ export function SmoothAccordion({ items }: { items: AccordionRow[] }) {
               className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left"
             >
               <div className="flex items-center gap-3.5">
-                <span className="font-mono text-[11px] tabular-nums text-[#647D9E]">
+                <span className="font-mono text-[11px] tabular-nums text-[#8FA8C8]">
                   ({String(idx + 1).padStart(3, "0")})
                 </span>
                 <span className="text-sm font-medium text-white">
                   {item.question}
                 </span>
                 {item.meta && (
-                  <span className="hidden font-mono text-[11px] text-[#647D9E] sm:inline">
+                  <span className="hidden font-mono text-[11px] text-[#8FA8C8] sm:inline">
                     {item.meta}
                   </span>
                 )}

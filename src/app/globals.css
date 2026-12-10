@@ -59,6 +59,11 @@ body {
   overflow-x: hidden;
 }
 
+body.has-custom-cursor,
+body.has-custom-cursor * {
+  cursor: none !important;
+}
+
 ::selection {
   background: rgba(4, 102, 200, 0.5);
   color: #f8fafc;
@@ -109,46 +114,112 @@ body {
 
 .glass-interactive {
   position: relative;
+  isolation: isolate;
+  overflow: hidden;
   background: var(--glass-surface);
   backdrop-filter: blur(22px) saturate(135%);
   -webkit-backdrop-filter: blur(22px) saturate(135%);
   border: 1px solid var(--border-hairline);
-  box-shadow: var(--specular-top), 0 22px 52px -26px rgba(0, 8, 26, 0.94);
-  transition: background 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: var(--specular-top), 0 18px 44px -26px rgba(0, 8, 26, 0.9);
+  transition: border-color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glass-interactive::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--glass-surface-hover);
+  opacity: 0;
+  transition: opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .glass-interactive:hover {
-  background: var(--glass-surface-hover);
   border-color: var(--border-active);
-  box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.30),
-    0 24px 60px -24px rgba(4, 102, 200, 0.48);
-  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.32),
+    0 20px 52px -22px rgba(4, 102, 200, 0.44);
+  transform: translateY(-1px);
 }
 
-/* Strong Radiant Cobalt-Sapphire Spotlight Card */
-.card-spotlight {
+.glass-interactive:hover::before {
+  opacity: 1;
+}
+
+.glass-interactive:active {
+  transform: translateY(0px) scale(0.985);
+}
+
+/* Unified Hover Spotlight Card Surface */
+.card-spotlight-hover {
   position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--glass-surface);
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--specular-top);
+  transition: border-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-spotlight-hover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Mouse-reactive cobalt spotlight, defaulting to top-center */
   background: radial-gradient(
-      ellipse 110% 78% at 50% 0%,
-      rgba(4, 102, 200, 0.68) 0%,
-      rgba(3, 83, 164, 0.42) 38%,
-      rgba(0, 40, 85, 0.72) 68%,
-      rgba(0, 18, 51, 0.98) 95%
-    ),
-    #001233;
-  border: 1px solid rgba(147, 197, 253, 0.44);
+    560px circle at var(--spot-x, 50%) var(--spot-y, 0%),
+    rgba(4, 102, 200, 0.48) 0%,
+    rgba(3, 83, 164, 0.26) 36%,
+    rgba(0, 40, 85, 0.42) 64%,
+    rgba(0, 18, 51, 0.94) 92%
+  );
+  opacity: 0;
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-spotlight-hover:hover {
+  border-color: rgba(147, 197, 253, 0.44);
   box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.44),
     0 24px 70px -22px rgba(4, 102, 200, 0.56);
+}
+
+.card-spotlight-hover:hover::before {
+  opacity: 1;
+}
+
+/* Softer mouse-reactive spotlight for smaller cards and contact pages */
+.card-spotlight-soft::before {
+  background: radial-gradient(
+    420px circle at var(--spot-x, 50%) var(--spot-y, 0%),
+    rgba(4, 102, 200, 0.28) 0%,
+    rgba(3, 83, 164, 0.14) 40%,
+    transparent 78%
+  );
+}
+
+.card-spotlight-soft:hover {
+  border-color: rgba(147, 197, 253, 0.28);
+  box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.22),
+    0 12px 32px -18px rgba(4, 102, 200, 0.28);
 }
 
 /* Top-Beam Active Hairline Grid Cell */
 .beam-cell {
   position: relative;
+  isolation: isolate;
   background: rgba(0, 18, 51, 0.86);
-  transition: background 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.beam-cell:hover {
+  z-index: 10;
 }
 
 .beam-cell::before {
@@ -158,6 +229,8 @@ body {
   left: 18%;
   right: 18%;
   height: 1px;
+  z-index: 2;
+  pointer-events: none;
   background: linear-gradient(
     90deg,
     transparent,
@@ -168,20 +241,41 @@ body {
   transition: opacity 320ms ease;
 }
 
-.beam-cell:hover,
-.beam-cell-active {
+.beam-cell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background: radial-gradient(
-      ellipse 84% 64% at 50% 0%,
-      rgba(4, 102, 200, 0.42) 0%,
-      rgba(2, 62, 125, 0.20) 48%,
-      rgba(0, 18, 51, 0.94) 84%
-    ),
-    rgba(0, 18, 51, 0.94);
+    ellipse 84% 64% at 50% 0%,
+    rgba(4, 102, 200, 0.42) 0%,
+    rgba(2, 62, 125, 0.20) 48%,
+    transparent 84%
+  );
+  opacity: 0;
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .beam-cell:hover::before,
-.beam-cell-active::before {
+.beam-cell-active::before,
+.beam-cell:hover::after,
+.beam-cell-active::after {
   opacity: 1;
+}
+
+.beam-cell-up::before {
+  top: auto;
+  bottom: -1px;
+}
+
+.beam-cell-up::after {
+  background: radial-gradient(
+    ellipse 84% 64% at 50% 100%,
+    rgba(4, 102, 200, 0.42) 0%,
+    rgba(2, 62, 125, 0.20) 48%,
+    transparent 84%
+  );
 }
 
 .glass-subtle {
@@ -224,23 +318,23 @@ body {
   border: 1px solid rgba(191, 219, 254, 0.48);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48),
     inset 0 -1px 0 rgba(0, 18, 51, 0.55),
-    0 12px 34px -8px rgba(4, 102, 200, 0.72);
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    filter 260ms ease;
+    0 12px 34px -8px rgba(4, 102, 200, 0.68);
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cta-primary:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.09);
   border-color: rgba(224, 242, 254, 0.78);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68),
-    0 16px 42px -8px rgba(4, 102, 200, 0.88);
+    0 16px 44px -8px rgba(4, 102, 200, 0.86);
 }
 
 .cta-primary:active {
-  transform: translateY(0px) scale(0.985);
+  transform: translateY(0px) scale(0.98);
 }
 
 /* Active Capsule Tab / Pill Surface */
@@ -276,25 +370,6 @@ body {
   );
   border: 1px solid rgba(147, 197, 253, 0.26);
   box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.26);
-}
-
-/* Glowing Section Badge Pill */
-.kicker-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  border-radius: 9999px;
-  padding: 0.3rem 0.85rem;
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: #dbeafe;
-  background: linear-gradient(
-    180deg,
-    rgba(4, 102, 200, 0.26) 0%,
-    rgba(0, 18, 51, 0.90) 100%
-  );
-  border: 1px solid rgba(147, 197, 253, 0.30);
-  box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.22);
 }
 
 /* Glowing Giant Display Stat Shadow */

@@ -7,7 +7,7 @@ import { formatCountdown, getCompetitionPhase } from "@/lib/competition/phase";
 import { useLumina } from "@/lib/data/store";
 
 export function LiveStatusBar() {
-  const { resultsPublished } = useLumina();
+  const { phaseOverride } = useLumina();
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -18,7 +18,7 @@ export function LiveStatusBar() {
 
   const info = getCompetitionPhase(
     now ?? new Date("2026-12-07T12:00:00+05:30"),
-    resultsPublished ? "RESULTS_PUBLISHED" : null
+    phaseOverride
   );
   const countdown = now ? formatCountdown(info.countdownTargetIso, now) : "--:--:--:--";
 

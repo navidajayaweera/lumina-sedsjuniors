@@ -2,8 +2,31 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { INITIAL_SUBMISSIONS } from "@/lib/data/mockData";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { OPEN_CATEGORIES } from "@/lib/competition/constants";
+
+function resolveImageUrl(path: string | null | undefined): string {
+  if (!path) return "";
+  if (path.startsWith("http://") || path.startsWith("https://")) return path;
+  const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  return baseUrl
+    ? `${baseUrl}/storage/v1/object/public/submissions-public/${path}`
+    : "";
+}
+
+async function fetchPublicEntry(id: string) {
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return null;
+
+  const { data, error } = await supabase
+    .from("public_gallery_entries")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return data;
+}
 
 export async function generateMetadata({
   params,
@@ -11,16 +34,18 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const entry = INITIAL_SUBMISSIONS.find((item) => item.id === id);
+  const entry = await fetchPublicEntry(id);
   if (!entry) return { title: "Entry Not Found" };
 
+  const imageUrl = resolveImageUrl(entry.processed_image_path);
+
   return {
-    title: `${entry.title} by ${entry.photographerName}`,
-    description: `${entry.description} — Captured at ${entry.captureLocation} (${entry.cameraModel})`,
+    title: `${entry.title} by ${entry.photographer_name}`,
+    description: `${entry.description ?? ""} — Captured at ${entry.capture_location} (${entry.camera_model})`,
     openGraph: {
       title: `${entry.title} — Lumina '26`,
-      description: entry.description,
-      images: [entry.imageUrl],
+      description: entry.description ?? "",
+      images: imageUrl ? [imageUrl] : [],
     },
   };
 }
@@ -31,17 +56,19 @@ export default async function GalleryEntryPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const entry = INITIAL_SUBMISSIONS.find((item) => item.id === id);
+  const entry = await fetchPublicEntry(id);
 
   if (!entry) {
     notFound();
   }
 
+  const imageUrl = resolveImageUrl(entry.processed_image_path);
   const categoryName =
     entry.track === "YOUNG"
-      ? `Young · ${entry.subjectTag}`
+      ? `Young · ${entry.subject_tag || "General"}`
       : OPEN_CATEGORIES.find((c) => c.id === entry.category)?.name ??
-        entry.subjectTag;
+        entry.subject_tag ??
+        "Open";
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-14 sm:px-6 lg:px-8">
@@ -57,73 +84,82 @@ export default async function GalleryEntryPage({
         {/* Pure Obsidian Darkroom Frame — Zero Color Tint */}
         <div className="flex items-center justify-center rounded-3xl border border-blue-200/15 bg-[#020611] p-4 lg:col-span-8">
           <img
-            src={entry.imageUrl}
+            src={imageUrl}
             alt={entry.title}
             className="max-h-[78vh] w-auto rounded-2xl object-contain"
           />
         </div>
 
-        <aside className="glass rounded-3xl p-7 lg:col-span-4">
+        <aside className="card-spotlight-hover rounded-3xl p-7 lg:col-span-4">
           <p className="font-mono text-xs tabular-nums text-blue-300">
-            {entry.entryCode}
+            {entry.entry_code}
           </p>
           <h1 className="mt-2 text-2xl font-semibold text-white">
             {entry.title}
           </h1>
-          <p className="mt-2 text-sm text-slate-200">{entry.photographerName}</p>
+          <p className="mt-2 text-sm text-slate-200">
+            {entry.photographer_name}
+          </p>
           <p className="text-xs text-[#7E98B8]">
-            {entry.affiliation} · {categoryName}
+            {entry.photographer_affiliation} · {categoryName}
           </p>
 
-          <p className="mt-5 text-sm leading-relaxed text-[#9FB5D1]">
-            {entry.description}
-          </p>
+          {entry.description && (
+            <p className="mt-5 text-sm leading-relaxed text-[#9FB5D1]">
+              {entry.description}
+            </p>
+          )}
 
           <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-blue-200/15 pt-6 text-xs">
             <div>
-              <dt className="text-[#647D9E]">Location</dt>
-              <dd className="mt-1 text-slate-200">{entry.captureLocation}</dd>
+              <dt className="text-[#8FA8C8]">Location</dt>
+              <dd className="mt-1 text-slate-200">{entry.capture_location}</dd>
             </div>
             <div>
-              <dt className="text-[#647D9E]">Date</dt>
+              <dt className="text-[#8FA8C8]">Date</dt>
               <dd className="mt-1 font-mono tabular-nums text-slate-200">
-                {entry.captureDate}
+                {entry.capture_date}
               </dd>
             </div>
             <div>
-              <dt className="text-[#647D9E]">Camera</dt>
+              <dt className="text-[#8FA8C8]">Camera</dt>
               <dd className="mt-1 font-mono text-slate-200">
-                {entry.cameraModel}
+                {entry.camera_model}
               </dd>
             </div>
             <div>
-              <dt className="text-[#647D9E]">Optics</dt>
+              <dt className="text-[#8FA8C8]">Optics</dt>
               <dd className="mt-1 font-mono text-slate-200">
-                {entry.opticsModel} ({entry.focalLengthMm})
+                {entry.optics_model}
+                {entry.focal_length_mm ? ` (${entry.focal_length_mm})` : ""}
               </dd>
             </div>
             <div>
-              <dt className="text-[#647D9E]">Exposure</dt>
+              <dt className="text-[#8FA8C8]">Exposure</dt>
               <dd className="mt-1 font-mono tabular-nums text-slate-200">
-                {entry.shutterExposure}
+                {entry.shutter_exposure}
               </dd>
             </div>
             <div>
-              <dt className="text-[#647D9E]">ISO / Aperture</dt>
+              <dt className="text-[#8FA8C8]">ISO / Aperture</dt>
               <dd className="mt-1 font-mono tabular-nums text-slate-200">
-                {entry.iso} · {entry.apertureF}
+                {entry.iso} · {entry.aperture_f}
               </dd>
             </div>
             <div className="col-span-2">
-              <dt className="text-[#647D9E]">Software</dt>
-              <dd className="mt-1 text-slate-300">{entry.processingSoftware}</dd>
-            </div>
-            <div className="col-span-2">
-              <dt className="text-[#647D9E]">Processing Notes</dt>
-              <dd className="mt-1 leading-relaxed text-[#9FB5D1]">
-                {entry.processingNotes}
+              <dt className="text-[#8FA8C8]">Software</dt>
+              <dd className="mt-1 text-slate-300">
+                {entry.processing_software}
               </dd>
             </div>
+            {entry.processing_notes && (
+              <div className="col-span-2">
+                <dt className="text-[#8FA8C8]">Processing Notes</dt>
+                <dd className="mt-1 leading-relaxed text-[#9FB5D1]">
+                  {entry.processing_notes}
+                </dd>
+              </div>
+            )}
           </dl>
         </aside>
       </div>

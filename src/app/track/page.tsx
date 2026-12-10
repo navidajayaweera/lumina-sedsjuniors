@@ -3,26 +3,35 @@
 import React, { useEffect } from "react";
 import Link from "next/link";
 import { useLumina } from "@/lib/data/store";
+import { AuthPanel } from "@/components/auth/AuthPanel";
 
-export default function TrackFallbackPage() {
-  const { setDrawerOpen, submissions, activeCompetitorEmail } = useLumina();
+export default function TrackPage() {
+  const { user, authLoading, setDrawerOpen, mySubmissions } = useLumina();
 
   useEffect(() => {
-    setDrawerOpen(true);
-  }, [setDrawerOpen]);
+    if (!authLoading && user) {
+      setDrawerOpen(true);
+    }
+  }, [authLoading, user, setDrawerOpen]);
 
-  const count = submissions.filter(
-    (s) =>
-      activeCompetitorEmail &&
-      s.competitorEmail.toLowerCase() === activeCompetitorEmail.toLowerCase() &&
-      s.status !== "WITHDRAWN"
-  ).length;
+  if (!authLoading && !user) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-24 sm:px-6">
+        <AuthPanel
+          title="Track Your Entries"
+          subtitle="Sign in to view your submitted astrophotographs and verification status."
+          redirectTo="/track"
+        />
+      </div>
+    );
+  }
+
+  const count = mySubmissions.filter((s) => s.status !== "WITHDRAWN").length;
 
   return (
     <div className="mx-auto max-w-[780px] px-4 py-24 text-center sm:px-6">
-      <div className="card-spotlight rounded-3xl p-10">
-        <span className="kicker-pill">Competitor Portal</span>
-        <h1 className="mt-4 text-3xl font-bold tracking-[-0.025em] text-white">
+      <div className="card-spotlight-hover rounded-3xl p-10">
+        <h1 className="text-3xl font-bold tracking-[-0.025em] text-white">
           My Entries
         </h1>
         <p className="mt-2 text-sm text-[#9FB5D1]">

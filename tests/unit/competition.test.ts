@@ -117,7 +117,7 @@ describe("Lumina '26 Submission Rules Validation", () => {
       iso: "ISO 800",
       shutterExposure: "90 x 120s",
       apertureF: "f/5.9",
-      processingSoftware: "Siril, Seti Astro",
+      processingSoftware: "Siril, Photoshop",
     });
     expect(ok.success).toBe(true);
 

@@ -11,7 +11,8 @@ import "@fontsource/jetbrains-mono/600.css";
 import "./globals.css";
 import { LuminaProvider } from "@/lib/data/store";
 import { CosmicBackdrop } from "@/components/atmosphere/CosmicBackdrop";
-import { LiveStatusBar } from "@/components/layout/LiveStatusBar";
+import { SpotlightCursorTracker } from "@/components/motion/SpotlightCursorTracker";
+import { CustomCursor } from "@/components/motion/CustomCursor";
 import { Navbar } from "@/components/layout/Navbar";
 import { TrackEntriesDrawer } from "@/components/layout/TrackEntriesDrawer";
 import { Footer } from "@/components/layout/Footer";
@@ -34,8 +35,9 @@ export default function RootLayout({
     <html lang="en">
       <body className="min-h-screen antialiased">
         <LuminaProvider>
+          <CustomCursor />
+          <SpotlightCursorTracker />
           <CosmicBackdrop />
-          <LiveStatusBar />
           <Navbar />
           <TrackEntriesDrawer />
           <main className="min-h-[70vh]">{children}</main>
