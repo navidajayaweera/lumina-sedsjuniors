@@ -1,39 +1,58 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { FadeIn } from "@/components/motion/MotionPrimitives";
-import type { GallerySubmission } from "@/lib/data/types";
 
-interface HeroAuroraStageProps {
-  showcase: GallerySubmission[];
-  onSelectEntry: (entry: GallerySubmission) => void;
+const SUBMISSIONS_OPEN_ISO = "2026-12-14T00:00:00+05:30";
+
+function getTimeRemaining(now: Date) {
+  const diff = Math.max(0, Date.parse(SUBMISSIONS_OPEN_ISO) - now.getTime());
+  const totalSeconds = Math.floor(diff / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  return [
+    { label: "Days", value: String(days).padStart(2, "0") },
+    { label: "Hours", value: String(hours).padStart(2, "0") },
+    { label: "Minutes", value: String(minutes).padStart(2, "0") },
+    { label: "Seconds", value: String(seconds).padStart(2, "0") },
+  ];
 }
 
-const OVERVIEW_HIGHLIGHTS = [
-  { label: "Image Capture Window", value: "Jan 1 – Dec 28, 2026" },
-  { label: "Submission Intake", value: "Dec 2 – Dec 28, 2026" },
-  { label: "Divisions", value: "Young (≤18) · Open (4 Categories)" },
-  { label: "Webinar Series", value: "3 Zoom Modules · Dec 1 – 20" },
-] as const;
+export function HeroAuroraStage() {
+  const [now, setNow] = useState<Date | null>(null);
 
-export function HeroAuroraStage({
-  showcase,
-  onSelectEntry,
-}: HeroAuroraStageProps) {
+  useEffect(() => {
+    setNow(new Date());
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const units = now
+    ? getTimeRemaining(now)
+    : [
+        { label: "Days", value: "--" },
+        { label: "Hours", value: "--" },
+        { label: "Minutes", value: "--" },
+        { label: "Seconds", value: "--" },
+      ];
+
   return (
-    <section className="relative -mt-20 overflow-hidden pb-14 pt-28 sm:-mt-24 sm:pt-36">
+    <section className="relative -mt-20 overflow-hidden pb-16 pt-40 sm:-mt-24 sm:pt-52">
       {/* Full-bleed Nocturnal Cobalt-Sapphire Aurora Sky-Wash */}
       <div
         aria-hidden="true"
-        className="hero-aurora pointer-events-none absolute inset-x-0 top-0 h-[720px]"
+        className="hero-aurora pointer-events-none absolute inset-x-0 top-0 h-[760px]"
       />
 
       {/* Subtle Diagonal Meteor Streak */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute right-[12%] top-[10%] hidden h-px w-[340px] -rotate-[32deg] opacity-45 md:block"
+        className="pointer-events-none absolute right-[12%] top-[12%] hidden h-px w-[340px] -rotate-[32deg] opacity-45 md:block"
         style={{
           background:
             "linear-gradient(90deg, transparent 0%, rgba(147, 197, 253, 0.55) 45%, #ffffff 100%)",
@@ -54,15 +73,18 @@ export function HeroAuroraStage({
           </h1>
         </FadeIn>
 
-        {/* Concise Subtitle */}
+        {/* Concise Subtitle + SEDS Juniors Logo */}
         <FadeIn delay={0.12} yOffset={14}>
-          <p className="mx-auto mt-5 max-w-xl text-sm leading-relaxed text-blue-100/80 sm:text-base">
-            Premiere island-wide astrophotography competition &amp; webinar
-            series by{" "}
-            <span className="font-medium text-white">
-              SEDS Juniors Sri Lanka
-            </span>
-          </p>
+          <div className="mx-auto mt-6 flex flex-col items-center gap-3">
+            <p className="max-w-xl text-sm leading-relaxed text-blue-100/80 sm:text-base">
+              Premiere island-wide astrophotography competition by
+            </p>
+            <img
+              src="/logos/seds-juniors-logo.png"
+              alt="SEDS Juniors Sri Lanka"
+              className="h-10 w-auto object-contain opacity-95 sm:h-12"
+            />
+          </div>
         </FadeIn>
 
         {/* Primary & Secondary CTAs */}
@@ -86,76 +108,32 @@ export function HeroAuroraStage({
           </div>
         </FadeIn>
 
-        {/* Verified Exhibition Strip (Only Real Approved Entries) or Overview Spec Strip */}
+        {/* Next Phase Countdown: Submissions Open December 14, 2026 */}
         <FadeIn delay={0.24} yOffset={18}>
-          {showcase.length > 0 ? (
-            <div className="mt-16 text-left">
-              <div className="mb-4 flex items-end justify-between gap-4 px-1">
-                <div>
-                  <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-blue-300">
-                    Verified Exhibition
+          <div className="mx-auto mt-20 max-w-[680px]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/15 bg-[#001233]/75 px-4 py-1.5 backdrop-blur-md">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#0466C8] shadow-[0_0_10px_rgba(96,165,250,0.95)]" />
+              <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-blue-200">
+                Next Phase · Submissions Open December 14, 2026
+              </span>
+            </div>
+
+            <div className="mt-5 grid grid-cols-4 gap-3 sm:gap-4">
+              {units.map((unit) => (
+                <div
+                  key={unit.label}
+                  className="card-spotlight-hover card-spotlight-soft rounded-2xl px-3 py-4 sm:px-5 sm:py-6"
+                >
+                  <p className="stat-cobalt-glow font-mono text-2xl font-bold tabular-nums text-white sm:text-4xl">
+                    {unit.value}
                   </p>
-                  <p className="mt-0.5 text-xs text-[#9FB5D1]">
-                    Select any frame for zero-tint darkroom inspection &amp; EXIF
-                    telemetry.
+                  <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[#7E98B8] sm:text-[11px]">
+                    {unit.label}
                   </p>
                 </div>
-                <Link
-                  href="/gallery"
-                  className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-blue-200 transition-colors hover:text-white"
-                >
-                  Full Gallery
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
-                {showcase.map((entry) => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    onClick={() => onSelectEntry(entry)}
-                    className="card-spotlight-hover card-spotlight-soft group block w-full rounded-3xl p-2 text-left"
-                  >
-                    <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-[#020611]">
-                      <img
-                        src={entry.imageUrl}
-                        alt={entry.title}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                      />
-                    </div>
-                    <div className="px-2.5 pb-2 pt-3">
-                      <p className="truncate text-xs font-semibold text-white group-hover:text-blue-200">
-                        {entry.title}
-                      </p>
-                      <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-[#7E98B8]">
-                        <span className="truncate">{entry.photographerName}</span>
-                        <span className="shrink-0 font-mono text-[10px] text-blue-300">
-                          {entry.iso}
-                        </span>
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
-          ) : (
-            <div className="mx-auto mt-16 max-w-[1040px] overflow-hidden rounded-3xl border border-blue-200/15 bg-[#001233]/85 backdrop-blur-xl">
-              <div className="grid divide-y divide-blue-200/10 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-                {OVERVIEW_HIGHLIGHTS.map((item) => (
-                  <div key={item.label} className="px-6 py-5 text-left">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-blue-300/90">
-                      {item.label}
-                    </p>
-                    <p className="mt-1.5 text-sm font-semibold text-white">
-                      {item.value}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          </div>
         </FadeIn>
       </div>
     </section>

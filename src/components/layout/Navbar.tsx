@@ -11,8 +11,6 @@ const NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/overview", label: "Overview" },
   { href: "/rules", label: "Rules" },
-  { href: "/gallery", label: "Gallery" },
-  { href: "/team", label: "Contact" },
 ];
 
 export function Navbar() {
@@ -23,18 +21,12 @@ export function Navbar() {
     <header className="sticky top-0 z-40 px-4 py-5 sm:px-6">
       <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-5">
         {/* Left Brand Lockup */}
-        <Link href="/" className="group flex items-center gap-3">
+        <Link href="/" className="group flex items-center">
           <img
             src="/logos/lumina-logo.png"
             alt="Lumina '26"
             className="h-9 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.03] sm:h-11"
           />
-          <span className="hidden text-xs font-medium tracking-wide text-slate-400 sm:inline">
-            seds{" "}
-            <span className="bg-gradient-to-r from-red-500 to-fuchsia-500 bg-clip-text font-semibold text-transparent">
-              Juniors
-            </span>
-          </span>
         </Link>
 
         {/* Floating Center Capsule */}
@@ -69,16 +61,24 @@ export function Navbar() {
           })}
         </nav>
 
-        {/* Right Informational Status Pill */}
+        {/* Right Primary CTA */}
         <div className="hidden items-center lg:flex">
-          <span className="glass-capsule inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-blue-200">
-            <span className="h-2 w-2 rounded-full bg-[#0466C8] shadow-[0_0_10px_rgba(96,165,250,0.9)]" />
-            <span>Submissions Open Dec 2</span>
-          </span>
+          <Link
+            href="/team"
+            className="cta-primary inline-flex items-center rounded-full px-6 py-2.5 text-sm font-semibold"
+          >
+            Contact
+          </Link>
         </div>
 
         {/* Mobile Controls */}
         <div className="flex items-center gap-2 lg:hidden">
+          <Link
+            href="/team"
+            className="cta-primary rounded-full px-4 py-1.5 text-xs font-semibold"
+          >
+            Contact
+          </Link>
           <button
             type="button"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
@@ -122,6 +122,16 @@ export function Navbar() {
                   </Link>
                 );
               })}
+            </div>
+
+            <div className="mt-3 border-t border-blue-200/10 pt-3">
+              <Link
+                href="/team"
+                onClick={() => setMobileOpen(false)}
+                className="cta-primary flex w-full items-center justify-center rounded-full py-2.5 text-xs font-semibold"
+              >
+                Contact
+              </Link>
             </div>
           </motion.div>
         )}

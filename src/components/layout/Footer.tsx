@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, Mail, Phone } from "lucide-react";
+import { ArrowRight, Mail } from "lucide-react";
 import {
   OFFICIAL_EMAIL,
   ORGANIZING_COMMITTEE,
@@ -38,7 +38,7 @@ export function Footer() {
             </Link>
             <p className="mt-2.5 max-w-md text-xs leading-relaxed text-[#9FB5D1] sm:text-sm">
               Astrophotographer of the Year Sri Lanka 2026 — nationwide virtual
-              astrophotography competition &amp; Zoom webinar series.
+              astrophotography competition by SEDS Juniors Sri Lanka.
             </p>
           </div>
 
@@ -108,14 +108,6 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/gallery"
-                  className="transition-colors hover:text-white"
-                >
-                  Gallery
-                </Link>
-              </li>
-              <li>
-                <Link
                   href="/team"
                   className="transition-colors hover:text-white"
                 >
@@ -157,10 +149,10 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/overview#webinars"
+                  href="/rules"
                   className="transition-colors hover:text-white"
                 >
-                  Zoom Webinars
+                  Judging Rubric
                 </Link>
               </li>
             </ul>
@@ -177,11 +169,11 @@ export function Footer() {
                   <p className="font-medium text-white">{lead.name}</p>
                   <p className="text-[11px] text-[#7E98B8]">{lead.role}</p>
                   <a
-                    href={`tel:${lead.phone.replace(/\s+/g, "")}`}
-                    className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-[11px] text-blue-300 hover:text-white"
+                    href={`mailto:${lead.email}`}
+                    className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] text-blue-300 hover:text-white"
                   >
-                    <Phone className="h-3 w-3" />
-                    {lead.phone}
+                    <Mail className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{lead.email}</span>
                   </a>
                 </li>
               ))}

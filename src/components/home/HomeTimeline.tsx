@@ -1,9 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
-import Link from "next/link";
 import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
-import { ArrowRight } from "lucide-react";
 import { TIMELINE_MILESTONES } from "@/lib/competition/constants";
 import { getMilestoneStatus } from "@/lib/competition/phase";
 import { FadeIn, FLUID_EASE } from "@/components/motion/MotionPrimitives";
@@ -136,16 +134,6 @@ export function HomeTimeline() {
           })}
         </div>
       </div>
-
-      <FadeIn className="mt-8 flex justify-center">
-        <Link
-          href="/overview#webinars"
-          className="glass-interactive inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-medium text-blue-200 hover:text-white"
-        >
-          View Zoom Webinar Schedule
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      </FadeIn>
     </section>
   );
 }

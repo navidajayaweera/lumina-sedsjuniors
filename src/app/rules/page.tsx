@@ -196,7 +196,7 @@ export default function RulesPage() {
             href="/overview"
             className="cta-primary inline-flex items-center gap-2 rounded-full px-8 py-3.5 text-sm font-semibold"
           >
-            Explore Tracks &amp; Webinars
+            Explore Competition Overview
             <ArrowRight className="h-4 w-4" />
           </Link>
         </FadeIn>

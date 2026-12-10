@@ -18,11 +18,11 @@ import { Footer } from "@/components/layout/Footer";
 
 export const metadata: Metadata = {
   title: {
-    default: "Lumina '26 — Astrophotography Competition & Webinar Series",
+    default: "Lumina '26 — Astrophotography Competition",
     template: "%s | Lumina '26 — SEDS Juniors Sri Lanka",
   },
   description:
-    "Nationwide virtual astrophotography competition and submission showcase by SEDS Juniors Sri Lanka, culminating in the Astrophotographer of the Year Sri Lanka 2026 awards.",
+    "Nationwide virtual astrophotography competition by SEDS Juniors Sri Lanka, culminating in the Astrophotographer of the Year Sri Lanka 2026 awards.",
 };
 
 export default function RootLayout({

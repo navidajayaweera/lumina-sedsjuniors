@@ -214,19 +214,11 @@ export const TIMELINE_MILESTONES = [
     deliverable: "Promotional Flyers & Registration Forms",
   },
   {
-    id: "webinars",
-    title: "Educational Webinars",
-    startDate: "2026-12-01",
-    endDate: "2026-12-20",
-    dateLabel: "Dec 01 – Dec 20, 2026",
-    deliverable: "3 Tech Sessions via Zoom",
-  },
-  {
     id: "submissions",
     title: "Submissions Window",
-    startDate: "2026-12-02",
+    startDate: "2026-12-14",
     endDate: "2026-12-28",
-    dateLabel: "Dec 02 – Dec 28, 2026",
+    dateLabel: "Dec 14 – Dec 28, 2026",
     deliverable: "Digital Submission Intake Portal",
   },
   {
@@ -268,15 +260,13 @@ export const ORGANIZING_COMMITTEE = [
     id: "shalini",
     name: "Shalini Vihansa",
     role: "Event Manager / Project Chairman",
-    phone: "+94 75 610 8277",
-    email: OFFICIAL_EMAIL,
+    email: "shalinivihansa06@gmail.com",
   },
   {
     id: "navida",
     name: "Navida Jayaweera",
     role: "Secretary / Chapter Chairman",
-    phone: "+94 77 635 5059",
-    email: OFFICIAL_EMAIL,
+    email: "navidajayaweera2006@gmail.com",
   },
 ] as const;
 

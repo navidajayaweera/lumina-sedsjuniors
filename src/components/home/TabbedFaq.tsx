@@ -4,9 +4,8 @@ import React, { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Minus, Plus } from "lucide-react";
 import { FadeIn, FLUID_EASE } from "@/components/motion/MotionPrimitives";
-import type { AnnouncementItem } from "@/lib/data/types";
 
-type FaqCategory = "GENERAL" | "RULES" | "SUBMISSIONS" | "UPDATES";
+type FaqCategory = "GENERAL" | "RULES" | "SUBMISSIONS";
 
 interface FaqItem {
   id: string;
@@ -20,7 +19,6 @@ const TABS: { id: FaqCategory; label: string }[] = [
   { id: "GENERAL", label: "General" },
   { id: "RULES", label: "Rules & RAW" },
   { id: "SUBMISSIONS", label: "Submissions" },
-  { id: "UPDATES", label: "Live Updates" },
 ];
 
 const STATIC_FAQS: FaqItem[] = [
@@ -39,14 +37,6 @@ const STATIC_FAQS: FaqItem[] = [
     answer:
       "No. To ensure fairness across age groups, each competitor may participate in one division only. Young participants may submit up to 5 entries; Open participants may submit up to 3 entries per category (12 total).",
     tags: ["Single-Division Lock", "Max 5 Young", "Max 12 Open"],
-  },
-  {
-    id: "gen-3",
-    category: "GENERAL",
-    question: "Are the educational webinars free to attend?",
-    answer:
-      "Yes. All three technical Zoom modules (Dec 1 – Dec 20, 2026) covering Foundations, Deep-Sky/Planetary Imaging, and Post-Processing are free for Sri Lankan participants and school astronomy clubs.",
-    tags: ["Zoom Sessions", "Dec 1 – 20", "Free Access"],
   },
   {
     id: "rul-1",
@@ -77,38 +67,22 @@ const STATIC_FAQS: FaqItem[] = [
     category: "SUBMISSIONS",
     question: "How does mobile astrophotography qualify for awards?",
     answer:
-      "Simply toggle 'Captured exclusively on smartphone hardware' during Step 2 of submission. Eligible Open Competition entries automatically compete for the Best Mobile Photograph special award.",
+      "Eligible Open Competition entries captured exclusively on smartphone hardware automatically compete for the Best Mobile Photograph special award.",
     tags: ["Smartphone Hardware", "Best Mobile Award"],
   },
 ];
 
-export function TabbedFaq({
-  announcements,
-}: {
-  announcements: AnnouncementItem[];
-}) {
+export function TabbedFaq() {
   const [activeTab, setActiveTab] = useState<FaqCategory>("GENERAL");
   const [openId, setOpenId] = useState<string | null>("gen-1");
 
   const items = useMemo<FaqItem[]>(() => {
-    if (activeTab === "UPDATES") {
-      return announcements.map((a) => ({
-        id: a.id,
-        category: "UPDATES",
-        question: a.title,
-        answer: a.body,
-        tags: [a.tag, a.publishedAt],
-      }));
-    }
     return STATIC_FAQS.filter((item) => item.category === activeTab);
-  }, [activeTab, announcements]);
+  }, [activeTab]);
 
   const handleTabChange = (tab: FaqCategory) => {
     setActiveTab(tab);
-    const nextFirst =
-      tab === "UPDATES"
-        ? announcements[0]?.id ?? null
-        : STATIC_FAQS.find((f) => f.category === tab)?.id ?? null;
+    const nextFirst = STATIC_FAQS.find((f) => f.category === tab)?.id ?? null;
     setOpenId(nextFirst);
   };
 
@@ -163,11 +137,6 @@ export function TabbedFaq({
 
       {/* Numbered Monospace Rows (001) - (00N) */}
       <div className="divide-y divide-blue-200/10">
-        {items.length === 0 && (
-          <div className="py-10 text-center text-sm text-[#7E98B8]">
-            No official announcements published yet.
-          </div>
-        )}
         {items.map((item, idx) => {
           const isOpen = openId === item.id;
           const num = `(${String(idx + 1).padStart(3, "0")})`;
