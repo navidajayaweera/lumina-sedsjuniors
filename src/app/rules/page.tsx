@@ -193,10 +193,10 @@ export default function RulesPage() {
 
         <FadeIn className="mt-12 flex justify-center">
           <Link
-            href="/submit"
+            href="/overview"
             className="cta-primary inline-flex items-center gap-2 rounded-full px-8 py-3.5 text-sm font-semibold"
           >
-            Submit Photograph
+            Explore Tracks &amp; Webinars
             <ArrowRight className="h-4 w-4" />
           </Link>
         </FadeIn>

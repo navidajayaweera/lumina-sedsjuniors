@@ -14,7 +14,6 @@ import { CosmicBackdrop } from "@/components/atmosphere/CosmicBackdrop";
 import { SpotlightCursorTracker } from "@/components/motion/SpotlightCursorTracker";
 import { CustomCursor } from "@/components/motion/CustomCursor";
 import { Navbar } from "@/components/layout/Navbar";
-import { TrackEntriesDrawer } from "@/components/layout/TrackEntriesDrawer";
 import { Footer } from "@/components/layout/Footer";
 
 export const metadata: Metadata = {
@@ -39,7 +38,6 @@ export default function RootLayout({
           <SpotlightCursorTracker />
           <CosmicBackdrop />
           <Navbar />
-          <TrackEntriesDrawer />
           <main className="min-h-[70vh]">{children}</main>
           <Footer />
         </LuminaProvider>

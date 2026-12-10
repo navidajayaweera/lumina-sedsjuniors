@@ -69,19 +69,19 @@ export function HeroAuroraStage({
         <FadeIn delay={0.18} yOffset={14}>
           <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
             <Link
-              href="/submit"
+              href="/overview"
               className="cta-primary inline-flex items-center gap-2 rounded-full px-8 py-3.5 text-sm font-semibold"
             >
-              Submit Photograph
+              Competition Overview
               <ArrowRight className="h-4 w-4" />
             </Link>
 
             <Link
-              href="/overview"
+              href="/rules"
               className="glass-interactive inline-flex items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-medium text-slate-100"
             >
               <BookOpen className="h-4 w-4 text-blue-300" />
-              Competition Overview
+              Rules &amp; Regulations
             </Link>
           </div>
         </FadeIn>

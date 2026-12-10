@@ -153,10 +153,10 @@ export default function OverviewPage() {
                 </p>
 
                 <Link
-                  href="/submit?track=YOUNG"
+                  href="/rules"
                   className="glass-interactive mt-6 flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold text-white"
                 >
-                  Enter Young Track
+                  View Eligibility &amp; Rules
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
 
@@ -202,13 +202,13 @@ export default function OverviewPage() {
                   across 4 judged categories.
                 </p>
 
-                <Link
-                  href="/submit?track=OPEN"
+                <a
+                  href="#categories"
                   className="cta-primary mt-6 flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold"
                 >
-                  Enter Open Track
+                  Explore 4 Categories
                   <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+                </a>
 
                 <ul className="mt-6 space-y-3 border-t border-blue-200/15 pt-6 text-xs text-slate-300">
                   {[
@@ -299,10 +299,7 @@ export default function OverviewPage() {
         <StaggerGroup className="mt-8 grid gap-5 md:grid-cols-2">
           {OPEN_CATEGORIES.map((cat) => (
             <StaggerItem key={cat.id}>
-              <Link
-                href={`/submit?track=OPEN&category=${cat.id}`}
-                className="card-spotlight-hover group flex h-full flex-col justify-between rounded-3xl p-7"
-              >
+              <div className="card-spotlight-hover group flex h-full flex-col justify-between rounded-3xl p-7">
                 <div>
                   <div className="flex items-center justify-between gap-3">
                     <div className="icon-glass flex h-10 w-10 items-center justify-center rounded-xl text-blue-200">
@@ -324,12 +321,11 @@ export default function OverviewPage() {
                   <span className="text-[#7E98B8]">
                     Category Best · Runner-up · 2nd Runner-up
                   </span>
-                  <span className="inline-flex items-center gap-1 font-medium text-blue-200 group-hover:text-white">
-                    Submit
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  <span className="font-mono text-[11px] text-blue-300/90">
+                    Open Division
                   </span>
                 </div>
-              </Link>
+              </div>
             </StaggerItem>
           ))}
         </StaggerGroup>

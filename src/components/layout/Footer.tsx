@@ -7,11 +7,8 @@ import {
   OFFICIAL_EMAIL,
   ORGANIZING_COMMITTEE,
 } from "@/lib/competition/constants";
-import { useLumina } from "@/lib/data/store";
 
 export function Footer() {
-  const { setDrawerOpen } = useLumina();
-
   return (
     <footer className="relative mt-20 overflow-hidden bg-[#020817]">
       {/* Seamless Full-Width Ambient Cobalt Horizon Glow */}
@@ -29,7 +26,7 @@ export function Footer() {
       />
 
       <div className="relative mx-auto max-w-[1160px] px-4 pb-8 pt-12 sm:px-6 sm:pt-14">
-        {/* Top Row: Official Lumina '26 Lockup + Primary Conversion Actions */}
+        {/* Top Row: Official Lumina '26 Lockup + Primary Informational Actions */}
         <div className="flex flex-col justify-between gap-6 border-b border-blue-200/10 pb-10 lg:flex-row lg:items-center">
           <div>
             <Link href="/" className="inline-block">
@@ -47,10 +44,10 @@ export function Footer() {
 
           <div className="flex flex-wrap items-center gap-3">
             <Link
-              href="/submit"
+              href="/rules"
               className="cta-primary inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-semibold sm:text-sm"
             >
-              Submit Photograph
+              Review Rules
               <ArrowRight className="h-4 w-4" />
             </Link>
             <a
@@ -128,28 +125,35 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Competition Portal */}
+          {/* Competition Info */}
           <div className="lg:col-span-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-              Competition Portal
+              Competition Info
             </h3>
             <ul className="mt-4 space-y-2.5 text-xs text-[#9FB5D1]">
               <li>
                 <Link
-                  href="/submit"
+                  href="/overview#tracks"
                   className="transition-colors hover:text-white"
                 >
-                  Submission Portal
+                  Tracks &amp; Awards
                 </Link>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(true)}
+                <Link
+                  href="/overview#categories"
                   className="transition-colors hover:text-white"
                 >
-                  My Entries
-                </button>
+                  Open Categories
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/overview#timeline"
+                  className="transition-colors hover:text-white"
+                >
+                  Timeline
+                </Link>
               </li>
               <li>
                 <Link
@@ -157,14 +161,6 @@ export function Footer() {
                   className="transition-colors hover:text-white"
                 >
                   Zoom Webinars
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/admin"
-                  className="transition-colors hover:text-white"
-                >
-                  Committee Portal
                 </Link>
               </li>
             </ul>

@@ -2,9 +2,8 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Search, Heart, Award, ArrowRight, Images } from "lucide-react";
+import { Search, Award, ArrowRight, Images } from "lucide-react";
 import { OPEN_CATEGORIES } from "@/lib/competition/constants";
 import { useLumina } from "@/lib/data/store";
 import type { GallerySubmission } from "@/lib/data/types";
@@ -17,8 +16,7 @@ import { FadeIn, FLUID_EASE } from "@/components/motion/MotionPrimitives";
 type GalleryMode = "ALL" | "SHORTLISTED" | "WINNERS";
 
 export default function GalleryPage() {
-  const router = useRouter();
-  const { submissions, votedIds, toggleVote, dataLoading } = useLumina();
+  const { submissions, dataLoading } = useLumina();
   const [mode, setMode] = useState<GalleryMode>("ALL");
   const [trackFilter, setTrackFilter] = useState<"ALL" | "YOUNG" | "OPEN">("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
@@ -51,13 +49,6 @@ export default function GalleryPage() {
   const currentIdx = selected
     ? visibleEntries.findIndex((e) => e.id === selected.id)
     : -1;
-
-  const handleVote = async (id: string) => {
-    const res = await toggleVote(id);
-    if (res.requiresAuth) {
-      router.push("/login?next=/gallery");
-    }
-  };
 
   return (
     <div className="pb-12">
@@ -190,84 +181,62 @@ export default function GalleryPage() {
             </h2>
             <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[#9FB5D1]">
               {submissions.length === 0
-                ? "Submitted astrophotographs appear in the exhibition gallery once their unedited RAW files are verified by the Organizing Committee."
+                ? "Submissions open December 2, 2026. Verified astrophotographs will appear in this exhibition gallery once audited by the Organizing Committee."
                 : "Try adjusting your division, category, or search filter."}
             </p>
             <div className="mt-6 flex justify-center">
               <Link
-                href="/submit"
+                href="/rules"
                 className="cta-primary inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-semibold"
               >
-                Submit Your Photograph
+                Review Rules &amp; Guidelines
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           </div>
         ) : (
           <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleEntries.map((entry) => {
-              const voted = votedIds.includes(entry.id);
-              return (
-                <FadeIn key={entry.id}>
-                  <article className="card-spotlight-hover card-spotlight-soft group rounded-3xl p-2.5">
+            {visibleEntries.map((entry) => (
+              <FadeIn key={entry.id}>
+                <article className="card-spotlight-hover card-spotlight-soft group rounded-3xl p-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelected(entry)}
+                    className="block w-full text-left"
+                  >
+                    <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-[#020611]">
+                      <img
+                        src={entry.imageUrl}
+                        alt={entry.title}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                      />
+                      {entry.awardLabel && mode === "WINNERS" && (
+                        <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-amber-300 backdrop-blur-md">
+                          <Award className="h-3 w-3" />
+                          {entry.awardLabel}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+
+                  <div className="px-3 pb-2.5 pt-4">
                     <button
                       type="button"
                       onClick={() => setSelected(entry)}
-                      className="block w-full text-left"
+                      className="min-w-0 w-full text-left"
                     >
-                      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-[#020611]">
-                        <img
-                          src={entry.imageUrl}
-                          alt={entry.title}
-                          loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                        />
-                        {entry.awardLabel && mode === "WINNERS" && (
-                          <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-amber-300 backdrop-blur-md">
-                            <Award className="h-3 w-3" />
-                            {entry.awardLabel}
-                          </span>
-                        )}
-                      </div>
+                      <h2 className="truncate text-sm font-semibold text-white group-hover:text-blue-200">
+                        {entry.title}
+                      </h2>
+                      <p className="mt-0.5 truncate text-xs text-[#7E98B8]">
+                        {entry.photographerName} · {getCategoryLabel(entry)}
+                      </p>
                     </button>
-
-                    <div className="flex items-center justify-between gap-3 px-3 pb-2.5 pt-4">
-                      <button
-                        type="button"
-                        onClick={() => setSelected(entry)}
-                        className="min-w-0 text-left"
-                      >
-                        <h2 className="truncate text-sm font-semibold text-white group-hover:text-blue-200">
-                          {entry.title}
-                        </h2>
-                        <p className="mt-0.5 truncate text-xs text-[#7E98B8]">
-                          {entry.photographerName} · {getCategoryLabel(entry)}
-                        </p>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => void handleVote(entry.id)}
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors ${
-                          voted
-                            ? "border-blue-300/45 bg-blue-500/20 text-blue-200"
-                            : "border-blue-200/15 bg-[#001845]/55 text-[#9FB5D1] hover:text-white"
-                        }`}
-                      >
-                        <Heart
-                          className={`h-3.5 w-3.5 ${
-                            voted ? "fill-blue-300 text-blue-300" : ""
-                          }`}
-                        />
-                        <span className="font-mono text-[11px] tabular-nums">
-                          {entry.votes}
-                        </span>
-                      </button>
-                    </div>
-                  </article>
-                </FadeIn>
-              );
-            })}
+                  </div>
+                </article>
+              </FadeIn>
+            ))}
           </div>
         )}
       </div>

@@ -50,10 +50,10 @@ const PILLAR_CARDS = [
   {
     href: "/gallery",
     icon: Images,
-    tag: "Darkroom View · Voting",
+    tag: "Darkroom View · EXIF",
     title: "Exhibition Gallery",
     summary:
-      "Browse approved Sri Lankan astrophotographs with full EXIF telemetry and People's Choice voting.",
+      "Browse verified Sri Lankan astrophotographs with uncropped darkroom inspection and EXIF telemetry.",
   },
   {
     href: "/team",
