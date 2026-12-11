@@ -8,8 +8,8 @@ import {
   Compass,
   FileCheck2,
   Heart,
-  Scale,
   ShieldCheck,
+  Sparkles,
   Trophy,
   Users,
 } from "lucide-react";
@@ -24,61 +24,61 @@ import { TabbedFaq } from "@/components/home/TabbedFaq";
 
 const PILLAR_CARDS = [
   {
-    href: "/overview",
-    icon: Compass,
-    tag: "2 Tracks · 4 Categories",
-    title: "Competition Overview",
+    href: "/overview#tracks",
+    icon: Sparkles,
+    tag: "Age ≤ 18 · Max 5 Entries",
+    title: "Young Competition (Under 18)",
     summary:
-      "Young (≤18) and Open divisions, special awards, and official competition timeline.",
+      "Exclusively for Sri Lankan participants aged 18 or below as of December 31, 2026, evaluated together in a single judging pool.",
   },
   {
-    href: "/rules",
-    icon: Scale,
-    tag: "100-Pt Rubric · RAW Audit",
-    title: "Rules & Verification",
-    summary:
-      "Capture window, mandatory unedited RAW verification, permissible stacking, and ethics rules.",
-  },
-  {
-    href: "/team",
+    href: "/overview#categories",
     icon: Users,
-    tag: "SEDS Juniors OC",
-    title: "Committee & Contact",
+    tag: "All Ages · 4 Categories · 12 Max",
+    title: "Open Competition",
     summary:
-      "Direct contacts for the Organizing Committee and official SEDS Juniors email inquiries.",
+      "Open to all Sri Lankan citizens across Deep Sky, Solar System, Nightscapes, and People & Space, with up to 3 entries per category.",
+  },
+  {
+    href: "/overview#special-awards",
+    icon: Award,
+    tag: "3 Cross-Track Honors",
+    title: "Special Awards",
+    summary:
+      "Opt in on the submission form for Most Popular Photograph, Best Mobile Photograph, and Best Astroprocessor of the Year.",
   },
 ];
 
 const GUARANTEES_GRID = [
   {
     icon: ShieldCheck,
-    title: "Single-Division Fairness",
-    desc: "Young (≤18) and Open divisions locked per competitor for balanced judging.",
+    title: "Single-Track Fairness",
+    desc: "Each participant enters either the Young (≤ 18) or Open track for balanced evaluation.",
   },
   {
     icon: FileCheck2,
-    title: "Mandatory RAW Verification",
-    desc: "Untouched camera RAW or original smartphone files audited privately.",
+    title: "Raw Data Verification",
+    desc: "Every entry includes a Google Drive link with unedited subframes or original RAW files.",
   },
   {
     icon: Award,
-    title: "100-Point Expert Rubric",
-    desc: "Scored on Technical Quality, Processing, Composition, and Difficulty.",
+    title: "Authentic Astrophotography",
+    desc: "Personal captures only — zero AI generation, AI upscaling, or remote observatory data.",
   },
   {
     icon: Compass,
-    title: "4 Judged Categories",
-    desc: "Deep Sky, Solar System, Nightscapes, and People & Space in Open.",
+    title: "4 Open Categories",
+    desc: "Deep Sky, Lunar/Solar & Planetary, Nightscapes, and People & Space.",
   },
   {
     icon: Heart,
-    title: "Verified Public Choice",
-    desc: "Shortlisted showcase voting (Dec 28 – Jan 1) with strict anti-bot rules.",
+    title: "Public Choice Voting",
+    desc: "Most Popular Photograph decided by verified public votes from January 4–8, 2027.",
   },
   {
     icon: Trophy,
     title: "National Recognition",
-    desc: "Virtual awarding ceremony (Jan 9) with trophies, keytags, and certificates.",
+    desc: "Independent panel judging with track, category, and special awards released in Jan 2027.",
   },
 ];
 

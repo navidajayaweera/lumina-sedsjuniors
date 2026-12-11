@@ -10,76 +10,70 @@ const PROCESS_STEPS = [
   {
     id: "capture",
     index: "01",
-    label: "Capture & Calibrate",
+    label: "Capture & Process",
     icon: Telescope,
     heading: "Authentic Night-Sky Acquisition",
     description:
-      "Photograph celestial targets between Jan 1 and Dec 28, 2026 using DSLR, mirrorless, telescope, or smartphone hardware. Stack calibration frames while preserving true scientific detail.",
+      "Capture original celestial imagery in 2026 using your own mobile phone, DSLR/mirrorless camera, or astronomy camera.",
     tags: [
-      "Jan 1 – Dec 28, 2026 capture window",
-      "Light, dark, flat & bias stacking allowed",
-      "Zero AI generation or pasted celestial objects",
-      "Captured personally across Sri Lanka",
+      "Jan 1 – Dec 31, 2026 capture window",
+      "Stacking & same-location composites allowed",
+      "Zero AI generation or remote observatory data",
     ],
-    specHeading: "Acquisition Requirements",
+    specHeading: "Acquisition Essentials",
     specBadge: "STAGE 01",
     specs: [
-      { label: "Capture Window", value: "Jan 1 – Dec 28, 2026" },
-      { label: "Eligible Optics", value: "DSLR, Mirrorless, Telescope, Smartphone" },
-      { label: "Permissible Edits", value: "Stacking, calibration, star reduction, denoising" },
-      { label: "Prohibited", value: "AI generative fill, stock sky, remote commercial data" },
+      { label: "Capture Window", value: "January 1 – December 31, 2026" },
+      { label: "Accepted Gear", value: "Mobile phones, DSLR/mirrorless, astronomy cameras" },
+      { label: "Strictly Prohibited", value: "AI generation/upscaling, sky replacements, watermarks" },
     ],
   },
   {
     id: "submit",
     index: "02",
-    label: "Submit Processed + RAW",
+    label: "Submit & Verify",
     icon: UploadCloud,
-    heading: "Dual-File Verification Intake",
+    heading: "Portal Intake & Raw Proof",
     description:
-      "Every submission pairs your final high-resolution JPEG/PNG with the original untouched camera RAW or untouched smartphone file so our committee can verify authenticity privately.",
+      "Upload your final sRGB JPEG through the official web portal with acquisition metadata and a Google Drive verification link.",
     tags: [
-      "Final processed JPEG or PNG (max 25 MB)",
-      "Untouched RAW / original JPG (max 50 MB)",
-      "Automatic EXIF telemetry prefill",
-      "Single-division lock (Young or Open)",
+      "Min Full HD (1920 × 1080) · Max 4 MB JPG/JPEG",
+      "Equipment, settings & processing workflow",
+      "Google Drive link with unedited RAW or subframes",
     ],
     specHeading: "Submission Specifications",
     specBadge: "STAGE 02",
     specs: [
-      { label: "Processed File", value: "High-res JPEG / PNG · max 25 MB" },
-      { label: "RAW Verification", value: "CR2, CR3, NEF, ARW, DNG, TIFF, Orig JPG · max 50 MB" },
-      { label: "Young Track Quota", value: "Age ≤ 18 · up to 5 entries total" },
-      { label: "Open Track Quota", value: "All ages · up to 3 / category (12 max)" },
+      { label: "Portal Window", value: "December 14 – December 31, 2026 (11:59 PM SLST)" },
+      { label: "File Format", value: ".jpg / .jpeg · sRGB · min Full HD · max 4 MB" },
+      { label: "Entry Limits", value: "Max 5 Young · Max 3/category Open (12 total)" },
     ],
   },
   {
     id: "judge",
     index: "03",
-    label: "Panel & Public Judging",
+    label: "Judging & Awards",
     icon: Award,
-    heading: "100-Point Rubric & National Awards",
+    heading: "Panel Review & National Awards",
     description:
-      "Qualified astronomy and astrophotography judges evaluate verified entries across four weighted pillars alongside official shortlisted Public Choice voting.",
+      "An independent judging panel evaluates verified entries across technical execution, processing, composition, and astronomical value.",
     tags: [
-      "Technical Quality · 30 points",
-      "Processing Skill · 25 points",
-      "Composition & Aesthetics · 25 points",
-      "Difficulty & Execution · 20 points",
+      "Submission review & finalization (Jan 1st week)",
+      "Most Popular public voting (Jan 4 – 8, 2027)",
+      "Track, category & special awards announced",
     ],
-    specHeading: "Evaluation & Award Dates",
+    specHeading: "Evaluation & Results Schedule",
     specBadge: "STAGE 03",
     specs: [
-      { label: "Expert Panel Review", value: "Dec 28, 2026 – Jan 4, 2027" },
-      { label: "Public Choice Voting", value: "Dec 28, 2026 – Jan 1, 2027" },
-      { label: "Winners Announcement", value: "January 8, 2027" },
-      { label: "Awarding Ceremony", value: "January 9, 2027 (Virtual + Physical Prizes)" },
+      { label: "Judging Period", value: "January 1st – 2nd Week, 2027" },
+      { label: "Most Popular Voting", value: "January 4 – 8, 2027 (SEDS Juniors Social Media)" },
+      { label: "Results Released", value: "January 3rd Week, 2027" },
     ],
   },
 ] as const;
 
 export function ProcessSpotlight() {
-  const [activeIdx, setActiveIdx] = useState(1);
+  const [activeIdx, setActiveIdx] = useState(0);
   const current = PROCESS_STEPS[activeIdx];
 
   return (

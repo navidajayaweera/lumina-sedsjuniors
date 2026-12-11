@@ -28,7 +28,7 @@ export function HomeTimeline() {
           Competition <span className="text-[#7E98B8]">Timeline</span>
         </h2>
         <p className="mt-2 font-mono text-xs text-blue-300/90">
-          November 2026 – January 2027
+          December 2026 – January 2027
         </p>
       </FadeIn>
 
@@ -104,27 +104,27 @@ export function HomeTimeline() {
                     isLeft ? "md:text-right" : "md:text-left"
                   }`}
                 >
-                  <div className="card-spotlight-hover card-spotlight-soft group rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4">
+                  <div className="glass-subtle rounded-2xl px-5 py-4 transition-colors duration-300 hover:border-blue-300/30 sm:px-6 sm:py-5">
                     <div
                       className={`flex items-center gap-2.5 ${
                         isLeft ? "md:justify-end" : "md:justify-start"
                       }`}
                     >
-                      <span className="font-mono text-[11px] tabular-nums text-blue-300">
+                      <span className="font-mono text-xs tabular-nums text-blue-300">
                         {item.dateLabel}
                       </span>
                       {isActive && (
-                        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-blue-200">
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-blue-200">
                           <span className="h-1.5 w-1.5 rounded-full bg-blue-300" />
                           Active
                         </span>
                       )}
                     </div>
 
-                    <h3 className="mt-1.5 text-sm font-semibold text-white">
+                    <h3 className="mt-1.5 text-base font-semibold text-white">
                       {item.title}
                     </h3>
-                    <p className="mt-0.5 text-xs text-[#9FB5D1]">
+                    <p className="mt-1 text-sm leading-relaxed text-[#B8CBE3]">
                       {item.deliverable}
                     </p>
                   </div>

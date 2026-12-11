@@ -27,48 +27,48 @@ const STATIC_FAQS: FaqItem[] = [
     category: "GENERAL",
     question: "Who can participate in Lumina '26?",
     answer:
-      "Lumina '26 is open to all school students and amateur/independent astrophotographers across Sri Lanka. Choose either the Young Competition (age 18 & below on Dec 28, 2026) or the Open Competition (all ages).",
-    tags: ["Sri Lanka Wide", "Young (≤18)", "Open Division"],
+      "Lumina '26 is open to all Sri Lankan citizens with an interest in astrophotography, from school students to working professionals. Choose either the Young Competition (aged 18 or below as of December 31, 2026) or the Open Competition (all ages).",
+    tags: ["Sri Lankan Citizens", "Young (≤18)", "Open Track"],
   },
   {
     id: "gen-2",
     category: "GENERAL",
-    question: "Can I enter both Young and Open divisions?",
+    question: "Can I enter both the Young and Open tracks?",
     answer:
-      "No. To ensure fairness across age groups, each competitor may participate in one division only. Young participants may submit up to 5 entries; Open participants may submit up to 3 entries per category (12 total).",
-    tags: ["Single-Division Lock", "Max 5 Young", "Max 12 Open"],
+      "No. Each individual may participate in only one track. Participants aged 18 or below may choose to enter the Open Competition instead, provided they do not submit any entries to the Young Competition. Young allows up to 5 photos total; Open allows up to 3 per category across 4 categories (12 max).",
+    tags: ["One Track Only", "Max 5 Young", "Max 12 Open"],
   },
   {
     id: "rul-1",
     category: "RULES",
-    question: "Do I need to upload an unedited RAW file?",
+    question: "How is raw data verified for each submission?",
     answer:
-      "Yes. Every entry requires both a final processed JPEG/PNG (max 25 MB) and the untouched camera RAW (.CR2, .CR3, .NEF, .ARW, .DNG, .TIFF) or original smartphone source file (max 50 MB) for private authenticity verification.",
-    tags: ["Mandatory RAW", "EXIF Verified", "Private Audit"],
+      "Every entry requires a valid Google Drive link set to 'Anyone with the link can view' containing original unedited subframes (Lights and calibration frames) for stacked images, or the unedited RAW / straight-out-of-camera image for single exposures, plus a setup photo or workflow screenshots.",
+    tags: ["Google Drive Proof", "Unedited RAW / Subframes", "Setup or Workflow"],
   },
   {
     id: "rul-2",
     category: "RULES",
-    question: "What post-processing techniques are allowed vs. prohibited?",
+    question: "What processing and composite techniques are allowed?",
     answer:
-      "Calibration frames (darks, flats, bias), stacking, noise reduction, background flattening, and natural color stretching are allowed. AI generative fill, pasted celestial objects, and remote commercial observatory data are strictly prohibited.",
-    tags: ["Stacking Allowed", "Zero AI Fill", "Original Data Only"],
+      "Stacking, calibration, and same-location composites (foreground blends, focus blends, tracked-sky/untracked-foreground blends, and astronomical sequences) are permitted. AI generation or AI upscaling, remote observatory data, sky replacements from another location or time, and watermarks or text overlays are strictly prohibited.",
+    tags: ["Same-Location Composites", "Zero AI", "Original Data Only"],
   },
   {
     id: "sub-1",
     category: "SUBMISSIONS",
-    question: "What is the valid image capture window?",
+    question: "What are the capture dates, portal dates, and file requirements?",
     answer:
-      "All submitted photographs must have been captured entirely by you between January 1, 2026 and December 28, 2026 (submission closing date).",
-    tags: ["Jan 1 – Dec 28, 2026", "EXIF Date Check"],
+      "Photographs must be captured between January 1 and December 31, 2026. The portal is open from December 14 to December 31, 2026 at 11:59 PM (SLST). Final images must be .jpg or .jpeg in sRGB, at least Full HD (1920 × 1080), and under 4 MB.",
+    tags: ["Jan 1 – Dec 31, 2026", "Portal Dec 14–31", "sRGB JPG ≤ 4 MB"],
   },
   {
     id: "sub-2",
     category: "SUBMISSIONS",
-    question: "How does mobile astrophotography qualify for awards?",
+    question: "How do I opt into the Special Awards?",
     answer:
-      "Eligible Open Competition entries captured exclusively on smartphone hardware automatically compete for the Best Mobile Photograph special award.",
-    tags: ["Smartphone Hardware", "Best Mobile Award"],
+      "Select the corresponding checkboxes on the official submission form when uploading your entry to be considered for Most Popular Photograph (public voting January 4–8, 2027), Best Mobile Photograph (requires full mobile device specifications), or Best Astroprocessor of the Year (requires a detailed workflow breakdown).",
+    tags: ["Most Popular", "Best Mobile", "Best Astroprocessor"],
   },
 ];
 

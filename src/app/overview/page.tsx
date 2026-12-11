@@ -1,8 +1,7 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import { ArrowRight, Award, Check, Telescope } from "lucide-react";
+import { Award, Check, Sparkles, Telescope, Users } from "lucide-react";
 import {
   OPEN_CATEGORIES,
   SPECIAL_OPEN_AWARDS,
@@ -14,31 +13,45 @@ import {
 } from "@/components/motion/MotionPrimitives";
 import { HomeTimeline } from "@/components/home/HomeTimeline";
 
+const OVERVIEW_ANCHORS = [
+  { href: "#tracks", label: "Tracks" },
+  { href: "#categories", label: "Open Categories" },
+  { href: "#special-awards", label: "Special Awards" },
+  { href: "#timeline", label: "Timeline" },
+];
+
+const YOUNG_AWARDS = [
+  "Young Astrophotographer of the Year – Sri Lanka 2026 (overall top performer across all 5 submissions)",
+  "Best Amateur Astrophotograph of the Year 2026 (Young Category) — 1st Place, 1st Runner-Up, and 2nd Runner-Up",
+];
+
+const OPEN_AWARDS = [
+  "Astrophotographer of the Year – Sri Lanka 2026 (overall top performer across all categories and submissions)",
+  "Best Astrophotograph of the Year 2026 — 1st Place, 1st Runner-Up, and 2nd Runner-Up",
+  "Category Awards in each of the 4 categories — Best Photograph (1st Place), 1st Runner-Up, and 2nd Runner-Up",
+];
+
 export default function OverviewPage() {
   return (
-    <div className="pb-8">
+    <div className="pb-12">
       {/* Subtle Top Cobalt Page Glow Header */}
-      <section className="relative -mt-20 overflow-hidden px-4 pb-12 pt-32 sm:-mt-24 sm:px-6 sm:pt-36">
+      <section className="relative -mt-20 overflow-hidden px-4 pb-10 pt-32 sm:-mt-24 sm:px-6 sm:pt-36">
         <div
           aria-hidden="true"
-          className="hero-aurora pointer-events-none absolute inset-x-0 top-0 h-[420px] opacity-65"
+          className="hero-aurora pointer-events-none absolute inset-x-0 top-0 h-[400px] opacity-60"
         />
-        <FadeIn className="relative mx-auto max-w-[920px] text-center">
+        <FadeIn className="relative mx-auto max-w-[860px] text-center">
           <h1 className="text-4xl font-bold tracking-[-0.03em] text-white sm:text-5xl">
             Lumina &apos;26{" "}
             <span className="text-[#7E98B8]">Overview</span>
           </h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-[#9FB5D1] sm:text-base">
-            Nationwide virtual astrophotography competition organized by SEDS
-            Juniors Sri Lanka.
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-[#9FB5D1] sm:text-base">
+            Open to all Sri Lankan citizens with an interest in
+            astrophotography, from school students to working professionals.
           </p>
 
           <div className="mt-7 inline-flex flex-wrap justify-center gap-2">
-            {[
-              { href: "#tracks", label: "Tracks & Awards" },
-              { href: "#categories", label: "Open Categories" },
-              { href: "#timeline", label: "Timeline" },
-            ].map((item) => (
+            {OVERVIEW_ANCHORS.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
@@ -51,65 +64,61 @@ export default function OverviewPage() {
         </FadeIn>
       </section>
 
-      {/* Tiered Track Comparison Cards */}
+      {/* Competition Tracks */}
       <section
         id="tracks"
-        className="scroll-mt-28 mx-auto max-w-[1160px] px-4 py-12 sm:px-6"
+        className="scroll-mt-28 mx-auto max-w-[1060px] px-4 py-12 sm:px-6"
       >
         <FadeIn className="text-center">
           <h2 className="text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
-            Choose Your{" "}
-            <span className="text-[#7E98B8]">Competition Track</span>
+            Competition{" "}
+            <span className="text-[#7E98B8]">Tracks</span>
           </h2>
-          <p className="mt-2 text-sm text-[#7E98B8]">
-            Each competitor enters one division only — locked upon first
-            submission.
+          <p className="mx-auto mt-2.5 max-w-2xl text-sm leading-relaxed text-[#9FB5D1] sm:text-[15px]">
+            The competition is divided into two separate tracks, and each
+            individual may participate in only one track.
           </p>
         </FadeIn>
 
-        <div className="mt-10 grid gap-6 lg:grid-cols-3">
-          {/* Tier 1: Young Competition */}
+        <div className="mt-10 grid gap-6 md:grid-cols-2">
+          {/* Track 1: Young Competition */}
           <FadeIn>
-            <div className="card-spotlight-hover flex h-full flex-col justify-between rounded-3xl p-7">
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-white">
-                    Young Competition
-                  </span>
-                  <span className="font-mono text-[11px] text-blue-300/90">
-                    Age ≤ 18
-                  </span>
+            <div className="glass flex h-full flex-col rounded-3xl p-7 transition-colors duration-300 hover:border-blue-300/30 sm:p-8">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="icon-glass flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-blue-200">
+                    <Sparkles className="h-4 w-4" />
+                  </div>
+                  <h3 className="text-lg font-semibold text-white sm:text-xl">
+                    Young Competition (Under 18)
+                  </h3>
                 </div>
-                <div className="mt-5 flex items-baseline gap-2">
-                  <span className="font-mono text-4xl font-bold tabular-nums text-white">
-                    5
-                  </span>
-                  <span className="text-xs text-[#7E98B8]">
-                    max entries total
-                  </span>
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-[#9FB5D1]">
-                  For school students aged 18 and below on December 28, 2026.
-                </p>
+              </div>
 
-                <Link
-                  href="/rules"
-                  className="glass-interactive mt-6 flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold text-white"
-                >
-                  View Eligibility &amp; Rules
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <span className="rounded-full border border-blue-200/20 bg-[#001845]/80 px-3 py-1 font-mono text-[11px] text-blue-200">
+                  Age ≤ 18 as of Dec 31, 2026
+                </span>
+                <span className="rounded-full border border-blue-200/20 bg-[#001845]/80 px-3 py-1 font-mono text-[11px] text-blue-200">
+                  Max 5 Photographs
+                </span>
+              </div>
 
-                <ul className="mt-6 space-y-3 border-t border-blue-200/15 pt-6 text-xs text-slate-300">
-                  {[
-                    "Young Astrophotographer of the Year Sri Lanka 2026",
-                    "Best Amateur Astrophotograph of the Year 2026 (Winner, Runner-up, 2nd Runner-up)",
-                    "Most Popular Photograph",
-                    "All astrophotography subjects accepted",
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-300" />
-                      <span>{item}</span>
+              <p className="mt-5 text-sm leading-relaxed text-[#B8CBE3] sm:text-[15px]">
+                Exclusively for participants aged 18 or younger as of December
+                31, 2026. All submitted photographs are evaluated together in a
+                single judging pool with no subcategories.
+              </p>
+
+              <div className="mt-6 border-t border-blue-200/15 pt-5">
+                <h4 className="font-mono text-[11px] uppercase tracking-wider text-blue-300/85">
+                  Awards
+                </h4>
+                <ul className="mt-3.5 space-y-3 text-sm leading-relaxed text-[#B8CBE3]">
+                  {YOUNG_AWARDS.map((award) => (
+                    <li key={award} className="flex items-start gap-2.5">
+                      <Check className="mt-1 h-3.5 w-3.5 shrink-0 text-blue-300" />
+                      <span>{award}</span>
                     </li>
                   ))}
                 </ul>
@@ -117,99 +126,44 @@ export default function OverviewPage() {
             </div>
           </FadeIn>
 
-          {/* Tier 2: Featured Open Competition */}
+          {/* Track 2: Open Competition */}
           <FadeIn delay={0.08}>
-            <div className="card-spotlight-hover flex h-full flex-col justify-between rounded-3xl p-7">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-white">
+            <div className="glass flex h-full flex-col rounded-3xl p-7 transition-colors duration-300 hover:border-blue-300/30 sm:p-8">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="icon-glass flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-blue-200">
+                    <Users className="h-4 w-4" />
+                  </div>
+                  <h3 className="text-lg font-semibold text-white sm:text-xl">
                     Open Competition
-                  </span>
-                  <span className="font-mono text-[11px] text-blue-300/90">
-                    Flagship
-                  </span>
+                  </h3>
                 </div>
-                <div className="mt-5 flex items-baseline gap-2">
-                  <span className="font-mono text-4xl font-bold tabular-nums text-white">
-                    12
-                  </span>
-                  <span className="text-xs text-[#7E98B8]">
-                    max entries (3 / category)
-                  </span>
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-[#9FB5D1]">
-                  Open to anyone, including Young Competition participants,
-                  across 4 judged categories.
-                </p>
-
-                <a
-                  href="#categories"
-                  className="cta-primary mt-6 flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold"
-                >
-                  Explore 4 Categories
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </a>
-
-                <ul className="mt-6 space-y-3 border-t border-blue-200/15 pt-6 text-xs text-slate-300">
-                  {[
-                    "Astrophotographer of the Year Sri Lanka 2026",
-                    "Best Astrophotograph of the Year 2026 (Winner, Runner-up, 2nd Runner-up)",
-                    "4 Judged Categories with Winner & Runner-up honors",
-                    "Eligible for Best Mobile & Best Astroprocessor awards",
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-300" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
               </div>
-            </div>
-          </FadeIn>
 
-          {/* Tier 3: Special Awards */}
-          <FadeIn delay={0.14}>
-            <div className="card-spotlight-hover flex h-full flex-col justify-between rounded-3xl p-7">
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-white">
-                    Special Awards
-                  </span>
-                  <span className="font-mono text-[11px] text-blue-300/90">
-                    3 Honors
-                  </span>
-                </div>
-                <div className="mt-5 flex items-baseline gap-2">
-                  <span className="font-mono text-4xl font-bold tabular-nums text-white">
-                    3
-                  </span>
-                  <span className="text-xs text-[#7E98B8]">
-                    cross-category titles
-                  </span>
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-[#9FB5D1]">
-                  Additional distinctions recognizing mobile imagers, data
-                  processors, and public favorites.
-                </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <span className="rounded-full border border-blue-200/20 bg-[#001845]/80 px-3 py-1 font-mono text-[11px] text-blue-200">
+                  All Ages
+                </span>
+                <span className="rounded-full border border-blue-200/20 bg-[#001845]/80 px-3 py-1 font-mono text-[11px] text-blue-200">
+                  4 Categories · Max 3 / Category (12 Total)
+                </span>
+              </div>
 
-                <Link
-                  href="/rules"
-                  className="glass-interactive mt-6 flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold text-white"
-                >
-                  View Judging Rules
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+              <p className="mt-5 text-sm leading-relaxed text-[#B8CBE3] sm:text-[15px]">
+                Open to all Sri Lankan citizens regardless of age, including
+                participants aged 18 or below who choose not to enter the Young
+                Competition.
+              </p>
 
-                <ul className="mt-6 space-y-3 border-t border-blue-200/15 pt-6 text-xs text-slate-300">
-                  {SPECIAL_OPEN_AWARDS.map((award) => (
-                    <li key={award.id} className="flex items-start gap-2.5">
-                      <Award className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-300" />
-                      <span>
-                        <strong className="font-medium text-white">
-                          {award.title}:
-                        </strong>{" "}
-                        {award.detail}
-                      </span>
+              <div className="mt-6 border-t border-blue-200/15 pt-5">
+                <h4 className="font-mono text-[11px] uppercase tracking-wider text-blue-300/85">
+                  Awards
+                </h4>
+                <ul className="mt-3.5 space-y-3 text-sm leading-relaxed text-[#B8CBE3]">
+                  {OPEN_AWARDS.map((award) => (
+                    <li key={award} className="flex items-start gap-2.5">
+                      <Check className="mt-1 h-3.5 w-3.5 shrink-0 text-blue-300" />
+                      <span>{award}</span>
                     </li>
                   ))}
                 </ul>
@@ -219,52 +173,78 @@ export default function OverviewPage() {
         </div>
       </section>
 
-      {/* 4 Open Categories Bento Grid */}
+      {/* 4 Open Categories Grid */}
       <section
         id="categories"
-        className="scroll-mt-28 mx-auto max-w-[1160px] px-4 py-14 sm:px-6"
+        className="scroll-mt-28 mx-auto max-w-[1060px] px-4 py-12 sm:px-6"
       >
-        <FadeIn className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <FadeIn className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
-            <h2 className="text-2xl font-bold tracking-[-0.025em] text-white sm:text-3xl">
-              Four Judged{" "}
+            <h2 className="text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
+              Open{" "}
               <span className="text-[#7E98B8]">Categories</span>
             </h2>
+            <p className="mt-2 text-sm text-[#9FB5D1] sm:text-[15px]">
+              Four judged categories awarding Best Photograph (1st Place), 1st
+              Runner-Up, and 2nd Runner-Up.
+            </p>
           </div>
           <p className="font-mono text-xs text-blue-300">
-            Up to 3 entries per category · 12 max
+            Max 3 entries per category · 12 total
           </p>
         </FadeIn>
 
         <StaggerGroup className="mt-8 grid gap-5 md:grid-cols-2">
           {OPEN_CATEGORIES.map((cat) => (
             <StaggerItem key={cat.id}>
-              <div className="card-spotlight-hover group flex h-full flex-col justify-between rounded-3xl p-7">
-                <div>
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="icon-glass flex h-10 w-10 items-center justify-center rounded-xl text-blue-200">
-                      <Telescope className="h-4 w-4" />
-                    </div>
-                    <span className="font-mono text-[11px] text-blue-300/80">
-                      3 max
-                    </span>
+              <div className="glass-subtle flex h-full flex-col rounded-3xl p-6 transition-colors duration-300 hover:border-blue-300/30 sm:p-7">
+                <div className="flex items-center gap-3.5">
+                  <div className="icon-glass flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-blue-200">
+                    <Telescope className="h-4 w-4" />
                   </div>
-                  <h3 className="mt-5 text-base font-semibold text-white">
+                  <h3 className="text-base font-semibold text-white sm:text-lg">
                     {cat.name}
                   </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-[#9FB5D1]">
-                    {cat.description}
-                  </p>
                 </div>
+                <p className="mt-4 text-sm leading-relaxed text-[#B8CBE3] sm:text-[15px]">
+                  {cat.description}
+                </p>
+              </div>
+            </StaggerItem>
+          ))}
+        </StaggerGroup>
+      </section>
 
-                <div className="mt-6 flex items-center justify-between border-t border-blue-200/15 pt-4 text-xs">
-                  <span className="text-[#7E98B8]">
-                    Category Best · Runner-up · 2nd Runner-up
-                  </span>
-                  <span className="font-mono text-[11px] text-blue-300/90">
-                    Open Division
-                  </span>
+      {/* Special Awards */}
+      <section
+        id="special-awards"
+        className="scroll-mt-28 mx-auto max-w-[1060px] px-4 py-12 sm:px-6"
+      >
+        <FadeIn className="text-center">
+          <h2 className="text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
+            Special{" "}
+            <span className="text-[#7E98B8]">Awards</span>
+          </h2>
+          <p className="mx-auto mt-2.5 max-w-2xl text-sm leading-relaxed text-[#9FB5D1] sm:text-[15px]">
+            Three special awards presented across the competition. Participants
+            opt in via the corresponding checkboxes on the official submission
+            form.
+          </p>
+        </FadeIn>
+
+        <StaggerGroup className="mt-8 grid gap-5 md:grid-cols-3">
+          {SPECIAL_OPEN_AWARDS.map((award) => (
+            <StaggerItem key={award.id}>
+              <div className="glass-subtle flex h-full flex-col rounded-3xl p-6 transition-colors duration-300 hover:border-blue-300/30 sm:p-7">
+                <div className="icon-glass flex h-10 w-10 items-center justify-center rounded-xl text-blue-200">
+                  <Award className="h-4 w-4" />
                 </div>
+                <h3 className="mt-4 text-base font-semibold text-white sm:text-lg">
+                  {award.title}
+                </h3>
+                <p className="mt-2.5 text-sm leading-relaxed text-[#B8CBE3]">
+                  {award.detail}
+                </p>
               </div>
             </StaggerItem>
           ))}

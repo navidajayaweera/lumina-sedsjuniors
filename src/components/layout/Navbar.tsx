@@ -19,9 +19,9 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 px-4 py-5 sm:px-6">
-      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-5">
+      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-5 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         {/* Left Brand Lockup */}
-        <Link href="/" className="group flex items-center">
+        <Link href="/" className="group flex items-center lg:justify-self-start">
           <img
             src="/logos/lumina-logo.png"
             alt="Lumina '26"
@@ -32,7 +32,7 @@ export function Navbar() {
         {/* Floating Center Capsule */}
         <nav
           aria-label="Primary navigation"
-          className="glass-capsule hidden items-center gap-1.5 rounded-full p-2 lg:flex"
+          className="glass-capsule hidden items-center gap-1.5 rounded-full p-2 lg:flex lg:justify-self-center"
         >
           {NAV_LINKS.map((link) => {
             const active =
@@ -62,7 +62,7 @@ export function Navbar() {
         </nav>
 
         {/* Right Primary CTA */}
-        <div className="hidden items-center lg:flex">
+        <div className="hidden items-center lg:flex lg:justify-self-end">
           <Link
             href="/team"
             className="cta-primary inline-flex items-center rounded-full px-6 py-2.5 text-sm font-semibold"
@@ -98,7 +98,7 @@ export function Navbar() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.98 }}
             transition={{ duration: 0.25, ease: FLUID_EASE }}
-            className="glass-capsule mx-auto mt-3 max-w-[1280px] overflow-hidden rounded-3xl p-4 lg:hidden"
+            className="mx-auto mt-3 max-w-[1280px] overflow-hidden rounded-3xl border border-white/10 bg-[#030a1c]/90 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur-xl lg:hidden"
           >
             <div className="space-y-1">
               {NAV_LINKS.map((link) => {

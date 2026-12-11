@@ -138,7 +138,7 @@
 | :--- | :--- | :--- |
 | **`/`** | `Home` | 1. Hero Aurora + Dual CTAs + 4-Photo Exhibition Strip<br>2. 4 Competition Pillar Cards<br>3. 3-Step Competition Journey & Specification Panel<br>4. 6-Cell Hairline Top-Beam Guarantees Grid<br>5. 100-Point Rubric Spotlight & Live Breakdown Bars<br>6. Categorized Numbered FAQ & Live Updates |
 | **`/overview`** | `Overview` | Track Comparison Cards (Young / Featured Open / Special Awards), 4 Open Categories Grid, Scroll-Linked Timeline, Zoom Webinars & Speakers |
-| **`/rules`** | `Rules` | 4-Cell Top-Beam Rule Strip, 100-Point Rubric Spotlight, Permissible vs. Prohibited Matrix, Numbered Policy Accordion |
+| **`/rules`** | `Rules` | Collapsible Dropdown Sections for Competition Overview, Interactive Two-Pill Competition Tracks Switcher (`Young Competition (Under 18)` / `Open Competition`), Special Awards, General Guidelines, Technical Specifications & Submission Requirements, and Judging Criteria |
 | **`/gallery`** & **`/gallery/[id]`** | `Gallery` | Mode Switcher (`All Approved`, `Shortlisted`, `Winners`), Track/Category/Mobile/Search Filters, Exhibition Grid, Zero-Tint Darkroom Lightbox |
 | **`/team`** | `Team` | OC Lead Spotlight Cards (`Shalini Vihansa`, `Navida Jayaweera`), WhatsApp Community & Official Email, Social Channels |
 | **`/submit`** | *(CTA)* | 4-Step Validation Wizard (Competitor -> Entry/Quota -> Dual Processed+RAW Upload & EXIF -> Ethics & Receipt) |
