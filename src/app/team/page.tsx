@@ -1,5 +1,3 @@
-"use client";
-
 import React from "react";
 import { Mail, ArrowUpRight } from "lucide-react";
 import {
@@ -21,7 +19,7 @@ export default function TeamPage() {
           aria-hidden="true"
           className="hero-aurora pointer-events-none absolute inset-x-0 top-0 h-[360px] opacity-55"
         />
-        <FadeIn className="relative mx-auto max-w-[820px] text-center">
+        <FadeIn immediate className="relative mx-auto max-w-[820px] text-center">
           <h1 className="text-4xl font-bold tracking-[-0.03em] text-white sm:text-5xl">
             Committee{" "}
             <span className="text-[#7E98B8]">&amp; Contact</span>

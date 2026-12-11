@@ -113,8 +113,8 @@ body.has-custom-cursor * {
 .glass {
   position: relative;
   background: var(--glass-surface);
-  backdrop-filter: blur(22px) saturate(135%);
-  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  backdrop-filter: blur(12px) saturate(125%);
+  -webkit-backdrop-filter: blur(12px) saturate(125%);
   border: 1px solid var(--border-hairline);
   box-shadow: var(--specular-top), 0 22px 52px -26px rgba(0, 8, 26, 0.94);
 }
@@ -124,14 +124,14 @@ body.has-custom-cursor * {
   isolation: isolate;
   overflow: hidden;
   background: var(--glass-surface);
-  backdrop-filter: blur(22px) saturate(135%);
-  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  backdrop-filter: blur(12px) saturate(125%);
+  -webkit-backdrop-filter: blur(12px) saturate(125%);
   border: 1px solid var(--border-hairline);
   box-shadow: var(--specular-top), 0 18px 44px -26px rgba(0, 8, 26, 0.9);
-  transition: border-color 360ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 360ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .glass-interactive::before {
@@ -142,7 +142,7 @@ body.has-custom-cursor * {
   pointer-events: none;
   background: var(--glass-surface-hover);
   opacity: 0;
-  transition: opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .glass-interactive:hover {
@@ -166,12 +166,12 @@ body.has-custom-cursor * {
   isolation: isolate;
   overflow: hidden;
   background: var(--glass-surface);
-  backdrop-filter: blur(22px) saturate(135%);
-  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  backdrop-filter: blur(12px) saturate(125%);
+  -webkit-backdrop-filter: blur(12px) saturate(125%);
   border: 1px solid var(--border-hairline);
   box-shadow: var(--specular-top);
-  transition: border-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .card-spotlight-hover::before {
@@ -287,8 +287,8 @@ body.has-custom-cursor * {
 
 .glass-subtle {
   background: var(--glass-subtle);
-  backdrop-filter: blur(18px) saturate(125%);
-  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  backdrop-filter: blur(10px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
   border: 1px solid rgba(147, 197, 253, 0.12);
   box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.08);
 }
@@ -297,11 +297,11 @@ body.has-custom-cursor * {
 .glass-capsule {
   background: linear-gradient(
     180deg,
-    rgba(0, 40, 85, 0.56) 0%,
-    rgba(0, 18, 51, 0.86) 100%
+    rgba(0, 40, 85, 0.62) 0%,
+    rgba(0, 18, 51, 0.88) 100%
   );
-  backdrop-filter: blur(28px) saturate(145%);
-  -webkit-backdrop-filter: blur(28px) saturate(145%);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
   border: 1px solid rgba(147, 197, 253, 0.20);
   box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.20),
     0 14px 40px -14px rgba(0, 8, 26, 0.94);
@@ -383,4 +383,106 @@ body.has-custom-cursor * {
 .stat-cobalt-glow {
   text-shadow: 0 0 42px rgba(4, 102, 200, 0.78),
     0 0 16px rgba(147, 197, 253, 0.48);
+}
+
+/* GPU-composited ambient animations */
+@keyframes lumina-aurora-pulse {
+  0%,
+  100% {
+    opacity: 0.78;
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.04);
+  }
+}
+
+@keyframes lumina-nebula-drift {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(-20px, 12px, 0);
+  }
+}
+
+@keyframes lumina-star-twinkle {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes lumina-scroll-cue {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateY(5px);
+    opacity: 1;
+  }
+}
+
+.aurora-pulse {
+  animation: lumina-aurora-pulse 16s ease-in-out infinite;
+}
+
+.nebula-drift {
+  animation: lumina-nebula-drift 22s ease-in-out infinite;
+}
+
+.star-twinkle-a {
+  animation: lumina-star-twinkle 4.2s ease-in-out infinite;
+}
+
+.star-twinkle-b {
+  animation: lumina-star-twinkle 5.6s ease-in-out 1.4s infinite;
+}
+
+.star-twinkle-c {
+  animation: lumina-star-twinkle 6.8s ease-in-out 2.8s infinite;
+}
+
+.animate-scroll-cue {
+  animation: lumina-scroll-cue 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Lighter glass compositing on mobile & older devices */
+@media (max-width: 767px) {
+  .glass,
+  .glass-interactive,
+  .card-spotlight-hover {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .glass-subtle {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Respect user reduced-motion preferences consistently */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .aurora-pulse,
+  .nebula-drift,
+  .star-twinkle-a,
+  .star-twinkle-b,
+  .star-twinkle-c,
+  .animate-scroll-cue {
+    animation: none !important;
+  }
 }

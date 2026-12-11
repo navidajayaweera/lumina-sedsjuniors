@@ -4,7 +4,12 @@ import React, { useRef } from "react";
 import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import { TIMELINE_MILESTONES } from "@/lib/competition/constants";
 import { getMilestoneStatus } from "@/lib/competition/phase";
-import { FadeIn, FLUID_EASE } from "@/components/motion/MotionPrimitives";
+import {
+  FadeIn,
+  FLUID_EASE,
+  MOTION_DURATION,
+  VIEWPORT_CONFIG,
+} from "@/components/motion/MotionPrimitives";
 
 export function HomeTimeline() {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -59,18 +64,12 @@ export function HomeTimeline() {
             return (
               <motion.div
                 key={item.id}
-                initial={
-                  reduced
-                    ? { opacity: 0 }
-                    : { opacity: 0, y: 18, x: isLeft ? -14 : 14 }
-                }
-                whileInView={
-                  reduced ? { opacity: 1 } : { opacity: 1, y: 0, x: 0 }
-                }
-                viewport={{ once: true, margin: "-60px" }}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 14 }}
+                whileInView={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                viewport={VIEWPORT_CONFIG}
                 transition={{
-                  duration: 0.54,
-                  delay: Math.min(idx * 0.04, 0.24),
+                  duration: MOTION_DURATION.staggerItem,
+                  delay: Math.min(idx * 0.04, 0.2),
                   ease: FLUID_EASE,
                 }}
                 className={`relative flex items-center pl-12 md:pl-0 ${

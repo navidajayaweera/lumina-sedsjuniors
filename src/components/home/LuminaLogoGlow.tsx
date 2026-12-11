@@ -11,11 +11,23 @@ const MASK = (src: string): React.CSSProperties => ({
   maskRepeat: "no-repeat",
 });
 
+function shouldUseLightweightGlow(): boolean {
+  if (typeof window === "undefined") return true;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+  if (!window.matchMedia("(pointer: fine)").matches) return true;
+  const cores = navigator.hardwareConcurrency;
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return (
+    (typeof cores === "number" && cores <= 4) ||
+    (typeof mem === "number" && mem <= 4)
+  );
+}
+
 /**
  * LUMINA wordmark with a cursor-reactive luminous glow.
  * Every effect layer is masked by the logo's own alpha, so light, rays and halo
- * follow the letter shapes (never a rectangle). Rays radiate from the cursor,
- * intensity rises as the cursor approaches, and everything drifts gently.
+ * follow the letter shapes (never a rectangle). Automatically scales down to a
+ * lightweight static bloom on touch devices, older hardware, and reduced-motion.
  */
 export function LuminaLogoGlow({
   src,
@@ -34,7 +46,6 @@ export function LuminaLogoGlow({
   const haloRef = useRef<HTMLDivElement | null>(null);
   const raysWrapRef = useRef<HTMLDivElement | null>(null);
   const raysRef = useRef<HTMLDivElement | null>(null);
-  const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -43,10 +54,9 @@ export function LuminaLogoGlow({
     const halo = haloRef.current;
     const raysWrap = raysWrapRef.current;
     const rays = raysRef.current;
-    const img = imgRef.current;
-    if (!wrap || !stage || !innerGlow || !halo || !raysWrap || !rays || !img) return;
+    if (!wrap || !stage || !innerGlow || !halo || !raysWrap || !rays) return;
 
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const lightweight = shouldUseLightweightGlow();
 
     let w = 1;
     let h = 1;
@@ -59,25 +69,39 @@ export function LuminaLogoGlow({
       h = r.height || 1;
       left = r.left;
       top = r.top;
-      // oversize the rays canvas so its radial fade mask never clips the glow
       pad = Math.round(Math.max(w, h) * 0.45);
       raysWrap.style.inset = `${-pad}px`;
       rays.style.inset = `${pad}px`;
     };
     measure();
 
-    // target + smoothed state
+    const applyStaticGlow = () => {
+      const cxp = `${(w * 0.5).toFixed(1)}px`;
+      const cyp = `${(h * 0.48).toFixed(1)}px`;
+      innerGlow.style.background = `radial-gradient(circle at ${cxp} ${cyp}, rgba(255,255,255,0.16) 0px, rgba(147,197,253,0.10) ${(w * 0.22).toFixed(0)}px, rgba(4,102,200,0) ${(w * 0.52).toFixed(0)}px)`;
+      innerGlow.style.opacity = "0.7";
+      halo.style.background = `radial-gradient(circle at ${cxp} ${cyp}, rgba(191,219,254,0.28) 0px, rgba(59,130,246,0.22) ${(w * 0.26).toFixed(0)}px, rgba(4,102,200,0.18) ${(w * 0.72).toFixed(0)}px)`;
+      halo.style.opacity = "0.7";
+      raysWrap.style.opacity = "0";
+    };
+
+    if (lightweight) {
+      applyStaticGlow();
+      return;
+    }
+
     const t = { x: w * 0.5, y: h * 0.5, near: 0, hasPointer: false };
     const s = { x: w * 0.5, y: h * 0.5, near: 0, speed: 0 };
     let lastX = 0;
     let lastY = 0;
     let rafId = 0;
+    let lastFrameTime = 0;
     let visible = true;
 
     const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
       const dx = e.clientX - left;
       const dy = e.clientY - top;
-      // distance from pointer to the logo box (0 when inside)
       const ex = Math.max(0, -dx, dx - w);
       const ey = Math.max(0, -dy, dy - h);
       const dist = Math.hypot(ex, ey);
@@ -85,7 +109,10 @@ export function LuminaLogoGlow({
       t.y = Math.max(-h * 0.6, Math.min(h * 1.6, dy));
       t.near = Math.max(0, 1 - dist / 340);
       t.hasPointer = true;
-      s.speed = Math.min(1, s.speed + Math.hypot(e.clientX - lastX, e.clientY - lastY) / 90);
+      s.speed = Math.min(
+        1,
+        s.speed + Math.hypot(e.clientX - lastX, e.clientY - lastY) / 90
+      );
       lastX = e.clientX;
       lastY = e.clientY;
     };
@@ -96,25 +123,29 @@ export function LuminaLogoGlow({
 
     const render = (time: number) => {
       rafId = 0;
-      if (!visible) return;
+      if (!visible || document.hidden) return;
 
-      // smooth follow (fluid lag)
-      s.x += (t.x - s.x) * 0.09;
-      s.y += (t.y - s.y) * 0.09;
-      s.near += (t.near - s.near) * 0.06;
-      s.speed *= 0.93;
+      // Throttle to ~30fps: silky for ambient light drift while halving GPU paint work
+      if (time - lastFrameTime < 32) {
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+      lastFrameTime = time;
+
+      s.x += (t.x - s.x) * 0.14;
+      s.y += (t.y - s.y) * 0.14;
+      s.near += (t.near - s.near) * 0.1;
+      s.speed *= 0.9;
 
       const sec = time / 1000;
-      // idle breathing keeps the glow alive when the cursor is away
       const breathe = 0.5 + 0.5 * Math.sin(sec * 0.9);
       const ambient = 0.22 + 0.07 * breathe;
       const power = Math.min(1, ambient + s.near * 0.4 + s.speed * 0.15);
 
-      // when no pointer yet, wander the light slowly across the wordmark
       const cx = t.hasPointer ? s.x : w * (0.5 + 0.32 * Math.sin(sec * 0.35));
       const cy = t.hasPointer ? s.y : h * (0.45 + 0.12 * Math.cos(sec * 0.5));
 
-      const ang = sec * 6 + (cx / w) * 40; // slow ray drift
+      const ang = sec * 6 + (cx / w) * 40;
       const cxp = `${cx.toFixed(1)}px`;
       const cyp = `${cy.toFixed(1)}px`;
 
@@ -126,7 +157,7 @@ export function LuminaLogoGlow({
       halo.style.background = `radial-gradient(circle at ${cxp} ${cyp}, rgba(191,219,254,${(0.6 * power).toFixed(3)}) 0px, rgba(59,130,246,${(0.42 * power + 0.06).toFixed(3)}) ${(w * 0.22).toFixed(0)}px, rgba(4,102,200,${(0.22 + 0.1 * breathe).toFixed(3)}) ${(w * 0.7).toFixed(0)}px)`;
       halo.style.opacity = String(0.55 + 0.45 * power);
 
-      // 3) god-rays: streaks of light radiating from the cursor through the letters
+      // 3) god-rays radiating from the cursor through the letters
       const rayA = (0.32 + 0.4 * power).toFixed(3);
       raysWrap.style.opacity = String(0.15 + 0.6 * power);
       const pcx = `${(cx + pad).toFixed(1)}px`;
@@ -141,30 +172,30 @@ export function LuminaLogoGlow({
         `repeating-conic-gradient(from ${(-ang * 0.6 + 7).toFixed(1)}deg at ${cxp} ${cyp}, rgba(96,165,250,${(0.7 * power).toFixed(3)}) 0deg, rgba(96,165,250,0) 5deg, rgba(96,165,250,0) 17deg, rgba(96,165,250,${(0.7 * power).toFixed(3)}) 23deg)`,
       ].join(",");
 
-      // 4) subtle drift of the whole wordmark and its cast shadow, opposite the light
-      const nx = (cx / w - 0.5) * 2; // -1..1
+      // 4) subtle drift of the whole wordmark opposite the light
+      const nx = (cx / w - 0.5) * 2;
       const ny = (cy / h - 0.5) * 2;
       const mx = -nx * 0.8 * (0.4 + s.near);
       const my = -ny * 0.5 * (0.4 + s.near);
       stage.style.transform = `perspective(900px) translate3d(${mx.toFixed(2)}px, ${my.toFixed(2)}px, 0) rotateY(${(nx * 0.5 * s.near).toFixed(2)}deg) rotateX(${(-ny * 0.4 * s.near).toFixed(2)}deg)`;
-      const sx = -nx * 4 * (0.3 + s.near);
-      const sy = -ny * 3 * (0.3 + s.near);
-      img.style.filter = `drop-shadow(${sx.toFixed(1)}px ${sy.toFixed(1)}px ${(16 + 10 * power).toFixed(0)}px rgba(4,102,200,${(0.4 + 0.25 * power).toFixed(2)})) drop-shadow(0 0 ${(10 + 12 * power).toFixed(0)}px rgba(147,197,253,${(0.15 + 0.25 * power).toFixed(2)}))`;
 
       rafId = requestAnimationFrame(render);
     };
 
     const start = () => {
-      if (!rafId && visible) rafId = requestAnimationFrame(render);
+      if (!rafId && visible && !document.hidden) {
+        rafId = requestAnimationFrame(render);
+      }
     };
 
-    if (reduced) {
-      // static, gentle glow only
-      render(0);
-      cancelAnimationFrame(rafId);
-      rafId = 0;
-      return;
-    }
+    const onVisibilityChange = () => {
+      if (document.hidden && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else if (!document.hidden && visible) {
+        start();
+      }
+    };
 
     const io = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
@@ -181,6 +212,7 @@ export function LuminaLogoGlow({
     window.addEventListener("scroll", onScrollResize, { passive: true });
     window.addEventListener("resize", onScrollResize);
     document.documentElement.addEventListener("mouseleave", onLeave);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     start();
 
     return () => {
@@ -191,23 +223,25 @@ export function LuminaLogoGlow({
       window.removeEventListener("scroll", onScrollResize);
       window.removeEventListener("resize", onScrollResize);
       document.documentElement.removeEventListener("mouseleave", onLeave);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
 
   return (
-    <div ref={wrapRef} className={`relative ${className}`}>
+    <div
+      ref={wrapRef}
+      className={`relative ${className}`}
+      style={{ contain: "layout style" }}
+    >
       <div ref={stageRef} className="relative will-change-transform">
         {/* halo: letter-shaped bloom */}
-        {/* Blur lives on an oversized outer box: CSS applies mask AFTER filter, so blurring
-            the masked element itself would clip the glow to the logo rectangle. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-[100px] mix-blend-screen blur-[22px]"
+          className="pointer-events-none absolute -inset-[80px] mix-blend-screen blur-[18px]"
         >
           <div
             ref={haloRef}
-            className="absolute inset-[100px]"
+            className="absolute inset-[80px]"
             style={MASK(src)}
           />
         </div>
@@ -215,19 +249,18 @@ export function LuminaLogoGlow({
         <div
           ref={raysWrapRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 mix-blend-screen blur-[6px]"
+          className="pointer-events-none absolute inset-0 mix-blend-screen blur-[5px]"
         >
-          <div
-            ref={raysRef}
-            className="absolute"
-            style={MASK(src)}
-          />
+          <div ref={raysRef} className="absolute" style={MASK(src)} />
         </div>
         <img
-          ref={imgRef}
           src={src}
           alt={alt}
+          width={620}
+          height={175}
           draggable={false}
+          decoding="async"
+          fetchPriority="high"
           className={`relative h-auto w-full ${imgClassName}`}
         />
         {/* inner light sweeping across the letters */}

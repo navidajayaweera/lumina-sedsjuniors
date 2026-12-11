@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import { motion, useReducedMotion } from "framer-motion";
 
 const STAR_COORDS = [
   { x: 6, y: 9, r: 0.9, o: 0.42 },
@@ -21,25 +20,30 @@ const STAR_COORDS = [
   { x: 72, y: 84, r: 0.9, o: 0.24 },
 ];
 
+function isLowPowerDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const cores = navigator.hardwareConcurrency;
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return (typeof cores === "number" && cores <= 4) || (typeof mem === "number" && mem <= 4);
+}
+
 export function CosmicBackdrop() {
-  const reduced = useReducedMotion();
   const leadRef = useRef<HTMLDivElement | null>(null);
   const midRef = useRef<HTMLDivElement | null>(null);
-  const tailRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (
-      reduced ||
       typeof window === "undefined" ||
-      !window.matchMedia("(pointer: fine)").matches
+      !window.matchMedia("(pointer: fine)").matches ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      isLowPowerDevice()
     ) {
       return;
     }
 
     const lead = leadRef.current;
     const mid = midRef.current;
-    const tail = tailRef.current;
-    if (!lead || !mid || !tail) return;
+    if (!lead || !mid) return;
 
     let active = false;
     let targetX = window.innerWidth * 0.5;
@@ -49,29 +53,22 @@ export function CosmicBackdrop() {
     let leadY = targetY;
     let midX = targetX;
     let midY = targetY;
-    let tailX = targetX;
-    let tailY = targetY;
     let rafId = 0;
 
     const tick = () => {
       leadX += (targetX - leadX) * 0.11;
       leadY += (targetY - leadY) * 0.11;
-      midX += (leadX - midX) * 0.065;
-      midY += (leadY - midY) * 0.065;
-      tailX += (midX - tailX) * 0.04;
-      tailY += (midY - tailY) * 0.04;
+      midX += (leadX - midX) * 0.06;
+      midY += (leadY - midY) * 0.06;
 
       lead.style.transform = `translate3d(${leadX}px, ${leadY}px, 0) translate(-50%, -50%)`;
       mid.style.transform = `translate3d(${midX}px, ${midY}px, 0) translate(-50%, -50%)`;
-      tail.style.transform = `translate3d(${tailX}px, ${tailY}px, 0) translate(-50%, -50%)`;
 
       const settled =
-        Math.abs(targetX - leadX) < 0.2 &&
-        Math.abs(targetY - leadY) < 0.2 &&
-        Math.abs(leadX - midX) < 0.2 &&
-        Math.abs(leadY - midY) < 0.2 &&
-        Math.abs(midX - tailX) < 0.2 &&
-        Math.abs(midY - tailY) < 0.2;
+        Math.abs(targetX - leadX) < 0.3 &&
+        Math.abs(targetY - leadY) < 0.3 &&
+        Math.abs(leadX - midX) < 0.3 &&
+        Math.abs(leadY - midY) < 0.3;
 
       if (!settled) {
         rafId = window.requestAnimationFrame(tick);
@@ -91,11 +88,10 @@ export function CosmicBackdrop() {
 
       if (!active) {
         active = true;
-        leadX = midX = tailX = e.clientX;
-        leadY = midY = tailY = e.clientY;
+        leadX = midX = e.clientX;
+        leadY = midY = e.clientY;
         lead.style.opacity = "1";
         mid.style.opacity = "1";
-        tail.style.opacity = "1";
       }
 
       targetX = e.clientX;
@@ -107,7 +103,6 @@ export function CosmicBackdrop() {
       active = false;
       lead.style.opacity = "0";
       mid.style.opacity = "0";
-      tail.style.opacity = "0";
     };
 
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
@@ -123,7 +118,7 @@ export function CosmicBackdrop() {
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, [reduced]);
+  }, []);
 
   return (
     <div
@@ -139,68 +134,48 @@ export function CosmicBackdrop() {
         }}
       />
 
-      {/* Upper-center cobalt-sapphire sky glow (#0466C8 -> #023E7D) */}
-      <motion.div
-        animate={
-          reduced
-            ? undefined
-            : { opacity: [0.34, 0.46, 0.34], scale: [1, 1.04, 1] }
-        }
-        transition={{ duration: 16, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute -top-[16%] left-1/2 h-[540px] w-[960px] -translate-x-1/2 rounded-full blur-[160px]"
-        style={{
-          background:
-            "radial-gradient(ellipse at 50% 40%, rgba(4, 102, 200, 0.40) 0%, rgba(3, 83, 164, 0.24) 44%, transparent 74%)",
-        }}
-      />
-
-      {/* Mid-page observatory navy scatter (#023E7D / #002855) */}
-      <motion.div
-        animate={
-          reduced
-            ? undefined
-            : { x: [0, -24, 0], y: [0, 14, 0], opacity: [0.22, 0.32, 0.22] }
-        }
-        transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute left-[14%] top-[46%] h-[420px] w-[520px] rounded-full blur-[170px]"
-        style={{
-          background:
-            "radial-gradient(ellipse at 50% 50%, rgba(2, 62, 125, 0.28) 0%, rgba(0, 40, 85, 0.18) 55%, transparent 78%)",
-        }}
-      />
-
-      {/* Lower-right celestial cobalt mist (#0353A4 / #0466C8) */}
+      {/* Upper-center cobalt-sapphire sky glow (soft radial gradient, zero GPU blur filter) */}
       <div
-        className="absolute -bottom-[14%] right-[8%] h-[460px] w-[540px] rounded-full blur-[165px]"
+        className="aurora-pulse absolute -top-[22%] left-1/2 h-[760px] w-[1240px] -translate-x-1/2 rounded-full"
         style={{
           background:
-            "radial-gradient(circle at 50% 60%, rgba(4, 102, 200, 0.20) 0%, rgba(2, 62, 125, 0.18) 46%, transparent 76%)",
+            "radial-gradient(ellipse 52% 48% at 50% 42%, rgba(4, 102, 200, 0.28) 0%, rgba(3, 83, 164, 0.14) 38%, rgba(2, 62, 125, 0.05) 60%, transparent 76%)",
         }}
       />
 
-      {/* Site-wide fluid mouse-reactive nebula trail (harmonized with midnight navy/cobalt) */}
+      {/* Mid-page observatory navy scatter (soft radial gradient, zero GPU blur filter) */}
       <div
-        ref={tailRef}
-        className="absolute left-0 top-0 h-[360px] w-[360px] rounded-full opacity-0 blur-[95px] transition-opacity duration-700"
+        className="nebula-drift absolute left-[6%] top-[38%] h-[640px] w-[760px] rounded-full"
         style={{
           background:
-            "radial-gradient(circle, rgba(147, 197, 253, 0.08) 0%, rgba(4, 102, 200, 0.06) 45%, transparent 75%)",
+            "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(2, 62, 125, 0.22) 0%, rgba(0, 40, 85, 0.11) 46%, transparent 74%)",
         }}
       />
+
+      {/* Lower-right celestial cobalt mist (soft radial gradient, zero GPU blur filter) */}
+      <div
+        className="absolute -bottom-[20%] right-[2%] h-[680px] w-[760px] rounded-full"
+        style={{
+          background:
+            "radial-gradient(circle at 50% 56%, rgba(4, 102, 200, 0.16) 0%, rgba(2, 62, 125, 0.10) 40%, transparent 72%)",
+        }}
+      />
+
+      {/* Site-wide fluid mouse-reactive nebula trail (soft radial gradients, no blur filter) */}
       <div
         ref={midRef}
-        className="absolute left-0 top-0 h-[520px] w-[520px] rounded-full opacity-0 blur-[120px] transition-opacity duration-500"
+        className="absolute left-0 top-0 h-[660px] w-[660px] rounded-full opacity-0 transition-opacity duration-500 will-change-transform"
         style={{
           background:
-            "radial-gradient(circle, rgba(2, 62, 125, 0.22) 0%, rgba(0, 40, 85, 0.12) 50%, transparent 78%)",
+            "radial-gradient(circle, rgba(2, 62, 125, 0.16) 0%, rgba(0, 40, 85, 0.08) 42%, transparent 70%)",
         }}
       />
       <div
         ref={leadRef}
-        className="absolute left-0 top-0 h-[420px] w-[420px] rounded-full opacity-0 blur-[90px] transition-opacity duration-500"
+        className="absolute left-0 top-0 h-[520px] w-[520px] rounded-full opacity-0 transition-opacity duration-500 will-change-transform"
         style={{
           background:
-            "radial-gradient(circle, rgba(4, 102, 200, 0.20) 0%, rgba(3, 83, 164, 0.10) 44%, transparent 74%)",
+            "radial-gradient(circle, rgba(4, 102, 200, 0.16) 0%, rgba(3, 83, 164, 0.08) 38%, transparent 68%)",
         }}
       />
 
@@ -222,8 +197,8 @@ export function CosmicBackdrop() {
         ))}
       </svg>
 
-      {/* Tactile Fractal Noise / Film Grain Layer */}
-      <div className="noise-overlay absolute inset-0 opacity-[0.045] mix-blend-overlay" />
+      {/* Tactile Fractal Noise / Film Grain Layer (desktop only, normal blend for GPU efficiency) */}
+      <div className="noise-overlay absolute inset-0 hidden opacity-[0.028] sm:block" />
     </div>
   );
 }

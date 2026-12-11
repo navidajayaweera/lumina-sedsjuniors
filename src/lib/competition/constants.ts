@@ -65,39 +65,39 @@ export const OPEN_CATEGORIES: {
   description: string;
   awards: string[];
 }[] = [
-  {
-    id: "DEEP_SKY",
-    name: "Deep Sky Imaging",
-    shortName: "Deep Sky",
-    description:
-      "Photographs capturing objects beyond our Solar System, including galaxies, nebulae, star clusters, and other Deep Sky Objects (DSOs).",
-    awards: ["Best Photograph (1st Place)", "1st Runner-Up", "2nd Runner-Up"],
-  },
-  {
-    id: "SOLAR_SYSTEM",
-    name: "Lunar, Solar, and Planetary Imaging",
-    shortName: "Solar System",
-    description:
-      "Photographs capturing objects and phenomena within our Solar System, including the Moon, the Sun, planets, asteroids, comets, planetary alignments, and other Solar System events.",
-    awards: ["Best Photograph (1st Place)", "1st Runner-Up", "2nd Runner-Up"],
-  },
-  {
-    id: "NIGHTSCAPES",
-    name: "Nightscapes",
-    shortName: "Nightscapes",
-    description:
-      "Wide-field compositions showcasing the night sky and astronomical objects alongside terrestrial landscapes, including the Milky Way, constellations, wide-field night sky photography, and star trails.",
-    awards: ["Best Photograph (1st Place)", "1st Runner-Up", "2nd Runner-Up"],
-  },
-  {
-    id: "PEOPLE_AND_SPACE",
-    name: "People and Space",
-    shortName: "People & Space",
-    description:
-      "Photographs illustrating the connection between humans, technology, and astronomy, including human-made objects related to space exploration, the International Space Station (ISS), artificial satellites, astronomy-related human activities, and light pollution and its effects on the night sky.",
-    awards: ["Best Photograph (1st Place)", "1st Runner-Up", "2nd Runner-Up"],
-  },
-];
+    {
+      id: "DEEP_SKY",
+      name: "Deep Sky Imaging",
+      shortName: "Deep Sky",
+      description:
+        "Photographs capturing objects beyond our Solar System, including galaxies, nebulae, star clusters, and other Deep Sky Objects (DSOs).",
+      awards: ["Best Photograph", "1st Runner-Up", "2nd Runner-Up"],
+    },
+    {
+      id: "SOLAR_SYSTEM",
+      name: "Lunar, Solar, and Planetary Imaging",
+      shortName: "Solar System",
+      description:
+        "Photographs capturing objects and phenomena within our Solar System, including the Moon, the Sun, planets, asteroids, comets, planetary alignments, and other Solar System events.",
+      awards: ["Best Photograph", "1st Runner-Up", "2nd Runner-Up"],
+    },
+    {
+      id: "NIGHTSCAPES",
+      name: "Nightscapes",
+      shortName: "Nightscapes",
+      description:
+        "Wide-field compositions showcasing the night sky and astronomical objects alongside terrestrial landscapes, including the Milky Way, constellations, wide-field night sky photography, and star trails.",
+      awards: ["Best Photograph", "1st Runner-Up", "2nd Runner-Up"],
+    },
+    {
+      id: "PEOPLE_AND_SPACE",
+      name: "People and Space",
+      shortName: "People & Space",
+      description:
+        "Photographs illustrating the connection between humans, technology, and astronomy, including human-made objects related to space exploration, the International Space Station (ISS), artificial satellites, astronomy-related human activities, and light pollution and its effects on the night sky.",
+      awards: ["Best Photograph", "1st Runner-Up", "2nd Runner-Up"],
+    },
+  ];
 
 export const YOUNG_SUBJECT_TAGS = [
   "Deep Sky",
@@ -260,14 +260,42 @@ export const ORGANIZING_COMMITTEE = [
   {
     id: "shalini",
     name: "Shalini Vihansa",
-    role: "Event Manager / Project Chairman",
+    role: "Project Chairperson",
     email: "shalinivihansa06@gmail.com",
   },
   {
     id: "navida",
     name: "Navida Jayaweera",
-    role: "Secretary / Chapter Chairman",
+    role: "Chapter Chairperson",
     email: "navidajayaweera2006@gmail.com",
+  },
+] as const;
+
+export const SOCIAL_LINKS = [
+  {
+    id: "instagram",
+    label: "Instagram",
+    href: "https://www.instagram.com/sedsjuniorssl/",
+  },
+  {
+    id: "facebook",
+    label: "Facebook",
+    href: "https://www.facebook.com/sedsjuniorssl/",
+  },
+  {
+    id: "x",
+    label: "X",
+    href: "https://x.com/SEDSJuniorsSL",
+  },
+  {
+    id: "youtube",
+    label: "YouTube",
+    href: "https://youtube.com/@sedsjuniors/",
+  },
+  {
+    id: "whatsapp",
+    label: "WhatsApp Channel",
+    href: "https://whatsapp.com/channel/0029VbBrhP9AYlUOeBy7xD3p",
   },
 ] as const;
 

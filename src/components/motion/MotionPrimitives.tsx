@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import {
   AnimatePresence,
+  MotionConfig,
   motion,
   useReducedMotion,
   type HTMLMotionProps,
@@ -11,27 +12,65 @@ import { ChevronDown } from "lucide-react";
 
 export const FLUID_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
+export const MOTION_DURATION = {
+  fast: 0.24,
+  base: 0.3,
+  reveal: 0.5,
+  staggerItem: 0.46,
+} as const;
+
+export const VIEWPORT_CONFIG = {
+  once: true,
+  amount: "some" as const,
+  margin: "0px 0px -32px 0px",
+};
+
+export const INDICATOR_TRANSITION = {
+  duration: MOTION_DURATION.base,
+  ease: FLUID_EASE,
+};
+
+export const PANEL_TRANSITION = {
+  duration: MOTION_DURATION.fast,
+  ease: FLUID_EASE,
+};
+
+export const ACCORDION_TRANSITION = {
+  duration: MOTION_DURATION.base,
+  ease: FLUID_EASE,
+};
+
+export function MotionProvider({ children }: { children: React.ReactNode }) {
+  return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
+}
+
 interface FadeInProps extends HTMLMotionProps<"div"> {
   delay?: number;
   yOffset?: number;
+  /** Use mount animation instead of scroll-triggered whileInView for above-the-fold hero/headers */
+  immediate?: boolean;
 }
 
 export function FadeIn({
   children,
   delay = 0,
-  yOffset = 18,
+  yOffset = 14,
+  immediate = false,
   className,
   ...props
 }: FadeInProps) {
   const reduced = useReducedMotion();
+  const initialState = reduced ? { opacity: 0 } : { opacity: 0, y: yOffset };
+  const visibleState = reduced ? { opacity: 1 } : { opacity: 1, y: 0 };
 
   return (
     <motion.div
-      initial={reduced ? { opacity: 0 } : { opacity: 0, y: yOffset }}
-      whileInView={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-50px" }}
+      initial={initialState}
+      animate={immediate ? visibleState : undefined}
+      whileInView={immediate ? undefined : visibleState}
+      viewport={immediate ? undefined : VIEWPORT_CONFIG}
       transition={{
-        duration: 0.6,
+        duration: MOTION_DURATION.reveal,
         delay,
         ease: FLUID_EASE,
       }}
@@ -54,12 +93,12 @@ export function StaggerGroup({
     <motion.div
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, margin: "-50px" }}
+      viewport={VIEWPORT_CONFIG}
       variants={{
         hidden: {},
         visible: {
           transition: {
-            staggerChildren: 0.07,
+            staggerChildren: 0.06,
           },
         },
       }}
@@ -82,11 +121,11 @@ export function StaggerItem({
   return (
     <motion.div
       variants={{
-        hidden: reduced ? { opacity: 0 } : { opacity: 0, y: 16 },
+        hidden: reduced ? { opacity: 0 } : { opacity: 0, y: 14 },
         visible: {
           opacity: 1,
           y: 0,
-          transition: { duration: 0.54, ease: FLUID_EASE },
+          transition: { duration: MOTION_DURATION.staggerItem, ease: FLUID_EASE },
         },
       }}
       className={className}
@@ -140,7 +179,7 @@ export function SmoothAccordion({ items }: { items: AccordionRow[] }) {
               </div>
               <motion.span
                 animate={{ rotate: isOpen ? 180 : 0 }}
-                transition={{ duration: 0.28, ease: FLUID_EASE }}
+                transition={PANEL_TRANSITION}
                 className="shrink-0 text-blue-300"
               >
                 <ChevronDown className="h-4 w-4" />
@@ -153,7 +192,7 @@ export function SmoothAccordion({ items }: { items: AccordionRow[] }) {
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: "auto", opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.3, ease: FLUID_EASE }}
+                  transition={ACCORDION_TRANSITION}
                   className="overflow-hidden"
                 >
                   <div className="border-t border-blue-200/10 px-6 pb-5 pt-4 text-sm leading-relaxed text-[#9FB5D1]">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Award,
@@ -12,7 +12,12 @@ import {
   Sliders,
   Sparkles,
 } from "lucide-react";
-import { FadeIn, FLUID_EASE } from "@/components/motion/MotionPrimitives";
+import {
+  ACCORDION_TRANSITION,
+  FadeIn,
+  INDICATOR_TRANSITION,
+  PANEL_TRANSITION,
+} from "@/components/motion/MotionPrimitives";
 
 type TrackTab = "YOUNG" | "OPEN";
 type SectionId =
@@ -68,11 +73,10 @@ function DropdownSection({
   return (
     <section
       id={id}
-      className={`scroll-mt-28 overflow-hidden rounded-3xl transition-colors duration-300 ${
-        isOpen
-          ? "glass border-blue-300/30"
-          : "glass-subtle hover:border-blue-300/25"
-      }`}
+      className={`scroll-mt-28 overflow-hidden rounded-3xl transition-colors duration-300 ${isOpen
+        ? "glass border-blue-300/30"
+        : "glass-subtle hover:border-blue-300/25"
+        }`}
     >
       <button
         type="button"
@@ -97,7 +101,7 @@ function DropdownSection({
 
         <motion.span
           animate={{ rotate: isOpen ? 180 : 0 }}
-          transition={{ duration: 0.28, ease: FLUID_EASE }}
+          transition={PANEL_TRANSITION}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-blue-200/15 bg-[#001845]/70 text-blue-200 transition-colors group-hover:border-blue-200/30 group-hover:text-white"
         >
           <ChevronDown className="h-4 w-4" />
@@ -111,7 +115,7 @@ function DropdownSection({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.3, ease: FLUID_EASE }}
+            transition={ACCORDION_TRANSITION}
             className="overflow-hidden"
           >
             <div className="border-t border-blue-200/10 px-6 pb-7 pt-5 sm:px-8 sm:pb-8 sm:pt-6">
@@ -135,6 +139,49 @@ export default function RulesPage() {
   });
   const [activeTrack, setActiveTrack] = useState<TrackTab>("YOUNG");
 
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const hash = window.location.hash.replace("#", "") as SectionId | "";
+      const params = new URLSearchParams(window.location.search);
+      const trackParam = params.get("track")?.toLowerCase();
+
+      if (trackParam === "open") {
+        setActiveTrack("OPEN");
+      } else if (trackParam === "young") {
+        setActiveTrack("YOUNG");
+      }
+
+      const validSections: SectionId[] = [
+        "overview",
+        "tracks",
+        "special-awards",
+        "guidelines",
+        "technical-specs",
+        "judging-criteria",
+      ];
+
+      const targetSection =
+        hash && validSections.includes(hash)
+          ? hash
+          : trackParam === "open" || trackParam === "young"
+            ? "tracks"
+            : null;
+
+      if (targetSection) {
+        setOpenSections((prev) => ({ ...prev, [targetSection]: true }));
+        window.setTimeout(() => {
+          document
+            .getElementById(targetSection)
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 120);
+      }
+    };
+
+    syncFromUrl();
+    window.addEventListener("hashchange", syncFromUrl);
+    return () => window.removeEventListener("hashchange", syncFromUrl);
+  }, []);
+
   const toggleSection = (id: SectionId) => {
     setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -147,7 +194,7 @@ export default function RulesPage() {
           aria-hidden="true"
           className="hero-aurora pointer-events-none absolute inset-x-0 top-0 h-[380px] opacity-60"
         />
-        <FadeIn className="relative mx-auto max-w-[860px] text-center">
+        <FadeIn immediate className="relative mx-auto max-w-[860px] text-center">
           <h1 className="text-4xl font-bold tracking-[-0.03em] text-white sm:text-5xl">
             Rules &amp;{" "}
             <span className="text-[#7E98B8]">Regulations</span>
@@ -156,7 +203,7 @@ export default function RulesPage() {
             Official competition rules, track eligibility, technical submission
             requirements, and judging criteria for Lumina &apos;26.
           </p>
-          <div className="mt-6 flex justify-center">
+          <div className="mt-6 flex flex-col items-center gap-2.5">
             <a
               href="/Lumina-26-Official-Rules-and-Regulations.pdf"
               download="Lumina-26-Official-Rules-and-Regulations.pdf"
@@ -165,6 +212,10 @@ export default function RulesPage() {
               <Download className="h-4 w-4" />
               Download Official Rules (PDF)
             </a>
+            <p className="text-xs text-[#7E98B8]">
+              Always refer to the website, as it contains the most up-to-date
+              Rules &amp; Regulations.
+            </p>
           </div>
         </FadeIn>
       </section>
@@ -176,7 +227,6 @@ export default function RulesPage() {
             id="overview"
             icon={BookOpen}
             title="Competition Overview"
-            subtitle="Eligibility, track structure, and single-track participation"
             isOpen={openSections.overview}
             onToggle={() => toggleSection("overview")}
           >
@@ -227,7 +277,6 @@ export default function RulesPage() {
             id="tracks"
             icon={Sparkles}
             title="Competition Tracks"
-            subtitle="Young Competition (Under 18) and Open Competition"
             isOpen={openSections.tracks}
             onToggle={() => toggleSection("tracks")}
           >
@@ -253,16 +302,15 @@ export default function RulesPage() {
                       aria-selected={isActive}
                       aria-controls={`panel-${pill.id.toLowerCase()}`}
                       onClick={() => setActiveTrack(pill.id)}
-                      className={`relative rounded-xl px-4 py-2 text-xs font-semibold transition-colors duration-300 sm:rounded-full sm:px-5 sm:text-sm ${
-                        isActive
-                          ? "text-white"
-                          : "text-[#8FA8C8] hover:text-slate-100"
-                      }`}
+                      className={`relative rounded-xl px-4 py-2 text-xs font-semibold transition-colors duration-300 sm:rounded-full sm:px-5 sm:text-sm ${isActive
+                        ? "text-white"
+                        : "text-[#8FA8C8] hover:text-slate-100"
+                        }`}
                     >
                       {isActive && (
                         <motion.span
                           layoutId="competition-track-pill"
-                          transition={{ duration: 0.3, ease: FLUID_EASE }}
+                          transition={INDICATOR_TRANSITION}
                           className="glass-pill-active absolute inset-0 rounded-xl sm:rounded-full"
                         />
                       )}
@@ -283,7 +331,7 @@ export default function RulesPage() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.25, ease: FLUID_EASE }}
+                  transition={PANEL_TRANSITION}
                   className="mt-6 space-y-5"
                 >
                   <div className="flex flex-wrap items-center gap-2">
@@ -358,7 +406,7 @@ export default function RulesPage() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.25, ease: FLUID_EASE }}
+                  transition={PANEL_TRANSITION}
                   className="mt-6 space-y-5"
                 >
                   <div className="flex flex-wrap items-center gap-2">
@@ -486,7 +534,7 @@ export default function RulesPage() {
                         will be presented separately for each of the four
                         categories, recognizing{" "}
                         <strong className="font-semibold text-white">
-                          Best Photograph (1st Place), 1st Runner-Up, and 2nd
+                          Best Photograph, 1st Runner-Up, and 2nd
                           Runner-Up
                         </strong>
                         .
@@ -505,7 +553,6 @@ export default function RulesPage() {
             id="special-awards"
             icon={Award}
             title="Special Awards"
-            subtitle="Most Popular Photograph, Best Mobile Photograph, and Best Astroprocessor"
             isOpen={openSections["special-awards"]}
             onToggle={() => toggleSection("special-awards")}
           >
@@ -561,7 +608,6 @@ export default function RulesPage() {
             id="guidelines"
             icon={Shield}
             title="General Guidelines"
-            subtitle="Capture dates, portal window, originality, AI policy, and copyright"
             isOpen={openSections.guidelines}
             onToggle={() => toggleSection("guidelines")}
           >
@@ -711,7 +757,6 @@ export default function RulesPage() {
             id="technical-specs"
             icon={Sliders}
             title="Technical Specifications and Submission Requirements"
-            subtitle="Image file limits, required metadata, and Google Drive raw verification"
             isOpen={openSections["technical-specs"]}
             onToggle={() => toggleSection("technical-specs")}
           >
@@ -846,7 +891,6 @@ export default function RulesPage() {
             id="judging-criteria"
             icon={Scale}
             title="Judging Criteria"
-            subtitle="Evaluation areas, winner selection, and special award distribution"
             isOpen={openSections["judging-criteria"]}
             onToggle={() => toggleSection("judging-criteria")}
           >
@@ -959,7 +1003,7 @@ export default function RulesPage() {
                       Open Competition:
                     </strong>{" "}
                     Entries within each of the four categories are judged
-                    independently to determine the category winner (1st Place),
+                    independently to determine the category winner,
                     1st Runner-Up, and 2nd Runner-Up. The highest-scoring
                     individual photographs across all four categories are then
                     compared to award 1st Place, 1st Runner-Up, and 2nd

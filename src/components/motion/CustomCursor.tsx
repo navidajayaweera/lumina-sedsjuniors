@@ -9,10 +9,14 @@ export function CustomCursor() {
   const dotRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const cores = navigator.hardwareConcurrency;
+    const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
     if (
       typeof window === "undefined" ||
       !window.matchMedia("(pointer: fine)").matches ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      (typeof cores === "number" && cores <= 4) ||
+      (typeof mem === "number" && mem <= 4)
     ) {
       return;
     }
@@ -103,7 +107,7 @@ export function CustomCursor() {
     <div
       ref={dotRef}
       aria-hidden="true"
-      className="pointer-events-none fixed left-0 top-0 z-[9999] h-1.5 w-1.5 rounded-full bg-[#e0f2fe] opacity-0 shadow-[0_0_8px_rgba(96,165,250,0.85)] transition-[opacity,background-color] duration-200"
+      className="pointer-events-none fixed left-0 top-0 z-[9999] h-1.5 w-1.5 rounded-full bg-[#e0f2fe] opacity-0 shadow-[0_0_8px_rgba(96,165,250,0.85)] transition-[opacity,background-color] duration-200 will-change-transform"
     />
   );
 }

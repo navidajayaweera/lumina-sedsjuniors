@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BookOpen, ChevronDown } from "lucide-react";
-import { useReducedMotion } from "framer-motion";
 import { FadeIn } from "@/components/motion/MotionPrimitives";
 import { LuminaLogoGlow } from "@/components/home/LuminaLogoGlow";
 
@@ -25,26 +24,37 @@ function getTimeRemaining(now: Date) {
   ];
 }
 
-// Deterministic starfield (seeded so SSR and client markup match)
-const STARS = (() => {
+// Deterministic starfield grouped into 1 static layer + 3 gentle twinkle groups
+// (renders 130 stars inside 1 lightweight SVG instead of 130 individually animated DOM nodes)
+const STAR_GROUPS = (() => {
   let seed = 26;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  return Array.from({ length: 130 }, () => ({
-    x: rand() * 100,
-    y: rand() * 82,
-    size: 0.8 + rand() * 1.9,
-    opacity: 0.25 + rand() * 0.65,
-    duration: 2.5 + rand() * 4.5,
-    delay: rand() * 5,
-  }));
+  const staticStars: { x: number; y: number; r: number; o: number }[] = [];
+  const twinkleA: { x: number; y: number; r: number; o: number }[] = [];
+  const twinkleB: { x: number; y: number; r: number; o: number }[] = [];
+  const twinkleC: { x: number; y: number; r: number; o: number }[] = [];
+
+  for (let i = 0; i < 130; i++) {
+    const star = {
+      x: Number((rand() * 1440).toFixed(1)),
+      y: Number((rand() * 720).toFixed(1)),
+      r: Number((0.45 + rand() * 0.95).toFixed(2)),
+      o: Number((0.25 + rand() * 0.65).toFixed(2)),
+    };
+    const mod = i % 10;
+    if (mod === 0) twinkleA.push(star);
+    else if (mod === 3) twinkleB.push(star);
+    else if (mod === 7) twinkleC.push(star);
+    else staticStars.push(star);
+  }
+  return { staticStars, twinkleA, twinkleB, twinkleC };
 })();
 
 export function HeroAuroraStage() {
   const [now, setNow] = useState<Date | null>(null);
-  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     setNow(new Date());
@@ -55,16 +65,14 @@ export function HeroAuroraStage() {
   const units = now
     ? getTimeRemaining(now)
     : [
-      { label: "Days", value: "--" },
-      { label: "Hours", value: "--" },
-      { label: "Minutes", value: "--" },
-      { label: "Seconds", value: "--" },
-    ];
+        { label: "Days", value: "--" },
+        { label: "Hours", value: "--" },
+        { label: "Minutes", value: "--" },
+        { label: "Seconds", value: "--" },
+      ];
 
   return (
-    <section
-      className="relative -mt-20 overflow-hidden pb-16 pt-40 sm:-mt-24 sm:pt-52"
-    >
+    <section className="relative -mt-20 overflow-hidden pb-16 pt-40 sm:-mt-24 sm:pt-52">
       {/* Full-bleed Nocturnal Cobalt-Sapphire Aurora Sky-Wash */}
       <div
         aria-hidden="true"
@@ -94,7 +102,7 @@ export function HeroAuroraStage() {
             "linear-gradient(to bottom, black 0%, black 66%, transparent 98%)",
         }}
       >
-        {/* Layer 0: Starfield + Milky Way nebula wash (fills the empty sky) */}
+        {/* Layer 0: Starfield + Milky Way nebula wash */}
         <div className="absolute inset-0 z-0">
           <div
             className="absolute inset-0"
@@ -103,28 +111,64 @@ export function HeroAuroraStage() {
                 "radial-gradient(ellipse 60% 26% at 24% 24%, rgba(96,165,250,0.20) 0%, transparent 70%), radial-gradient(ellipse 50% 22% at 62% 40%, rgba(56,120,220,0.16) 0%, transparent 72%), radial-gradient(ellipse 70% 18% at 40% 12%, rgba(147,197,253,0.10) 0%, transparent 75%)",
             }}
           />
-          {STARS.map((s, i) => (
-            <span
-              key={i}
-              className="absolute rounded-full bg-white"
-              style={{
-                left: `${s.x}%`,
-                top: `${s.y}%`,
-                width: s.size,
-                height: s.size,
-                opacity: s.opacity,
-                boxShadow: s.size > 1.9 ? "0 0 6px rgba(191,219,254,0.9)" : undefined,
-                animation: reducedMotion
-                  ? undefined
-                  : `twinkle ${s.duration}s ease-in-out ${s.delay}s infinite`,
-              }}
-            />
-          ))}
-          <style>{`@keyframes twinkle{0%,100%{opacity:.2;transform:scale(.8)}50%{opacity:1;transform:scale(1.25)}}`}</style>
+          <svg
+            className="absolute inset-0 h-full w-full"
+            viewBox="0 0 1440 880"
+            preserveAspectRatio="xMidYMin slice"
+          >
+            <g>
+              {STAR_GROUPS.staticStars.map((s, i) => (
+                <circle
+                  key={i}
+                  cx={s.x}
+                  cy={s.y}
+                  r={s.r}
+                  fill="#ffffff"
+                  fillOpacity={s.o}
+                />
+              ))}
+            </g>
+            <g className="star-twinkle-a">
+              {STAR_GROUPS.twinkleA.map((s, i) => (
+                <circle
+                  key={i}
+                  cx={s.x}
+                  cy={s.y}
+                  r={s.r * 1.1}
+                  fill="#e0f2fe"
+                  fillOpacity={s.o}
+                />
+              ))}
+            </g>
+            <g className="star-twinkle-b">
+              {STAR_GROUPS.twinkleB.map((s, i) => (
+                <circle
+                  key={i}
+                  cx={s.x}
+                  cy={s.y}
+                  r={s.r * 1.1}
+                  fill="#ffffff"
+                  fillOpacity={s.o}
+                />
+              ))}
+            </g>
+            <g className="star-twinkle-c">
+              {STAR_GROUPS.twinkleC.map((s, i) => (
+                <circle
+                  key={i}
+                  cx={s.x}
+                  cy={s.y}
+                  r={s.r * 1.1}
+                  fill="#bfdbfe"
+                  fillOpacity={s.o}
+                />
+              ))}
+            </g>
+          </svg>
         </div>
 
         {/* Moon: clean cut-out disc with layered glow that bleeds into the sky */}
-        <div className="absolute right-[6%] top-[9%] z-[1] select-none sm:right-[7%] sm:top-[11%] lg:right-[8%] lg:top-[10%]">
+        <div className="absolute right-[6%] top-[15%] z-[1] select-none sm:right-[7%] sm:top-[11%] lg:right-[8%] lg:top-[10%]">
           <div
             className="absolute left-1/2 top-1/2 h-[320%] w-[320%] -translate-x-1/2 -translate-y-1/2 rounded-full"
             style={{
@@ -132,23 +176,25 @@ export function HeroAuroraStage() {
                 "radial-gradient(circle, rgba(219,234,254,0.40) 0%, rgba(147,197,253,0.26) 18%, rgba(59,130,246,0.16) 36%, rgba(4,102,200,0.07) 54%, transparent 70%)",
             }}
           />
-          <div className="relative aspect-square w-[84px] overflow-hidden rounded-full shadow-[0_0_24px_6px_rgba(219,234,254,0.55),0_0_80px_26px_rgba(96,165,250,0.40),0_0_180px_70px_rgba(37,99,235,0.28)] sm:w-[120px] md:w-[150px] lg:w-[13vw] lg:max-w-[220px]">
+          <div className="relative aspect-square w-[84px] overflow-hidden rounded-full shadow-[0_0_24px_6px_rgba(219,234,254,0.55),0_0_80px_26px_rgba(96,165,250,0.36)] sm:w-[120px] md:w-[150px] lg:w-[13vw] lg:max-w-[220px]">
             {/* Over-scaled so the soft dark limb of the cut-out is cropped away */}
             <img
               src="/hero/moon-clean.webp"
               alt=""
               draggable={false}
+              decoding="async"
+              fetchPriority="high"
               className="h-full w-full scale-[1.1] object-cover brightness-110"
             />
           </div>
         </div>
 
-        {/* Atmospheric haze behind the ridge */}
+        {/* Atmospheric haze behind the ridge (pure radial gradients, zero blur filter cost) */}
         <div
-          className="absolute inset-x-0 bottom-[6%] z-[2] h-[300px] blur-[54px] sm:h-[380px] lg:h-[440px]"
+          className="absolute inset-x-0 bottom-[14%] z-[2] h-[380px] sm:bottom-[2%] sm:h-[460px] lg:h-[520px]"
           style={{
             background:
-              "radial-gradient(ellipse 56% 52% at 76% 52%, rgba(147,197,253,0.22) 0%, rgba(4,102,200,0.14) 44%, transparent 76%), radial-gradient(ellipse 52% 48% at 22% 70%, rgba(3,83,164,0.26) 0%, transparent 78%)",
+              "radial-gradient(ellipse 62% 54% at 76% 52%, rgba(147,197,253,0.18) 0%, rgba(4,102,200,0.11) 42%, transparent 74%), radial-gradient(ellipse 58% 50% at 22% 70%, rgba(3,83,164,0.22) 0%, transparent 74%)",
           }}
         />
 
@@ -157,102 +203,115 @@ export function HeroAuroraStage() {
           src="/hero/mountain.webp"
           alt=""
           draggable={false}
-          className="absolute bottom-0 left-[-8%] z-[3] h-auto w-[100%] -scale-x-100 select-none opacity-80 brightness-[0.75] sm:left-0 sm:w-[78%] lg:w-[62%]"
+          decoding="async"
+          fetchPriority="high"
+          className="absolute bottom-[16%] left-[-12%] z-[3] h-auto w-[125%] -scale-x-100 select-none opacity-85 brightness-[0.8] sm:bottom-0 sm:left-0 sm:w-[78%] sm:opacity-80 sm:brightness-[0.75] lg:w-[62%]"
         />
         <img
           src="/hero/mountain.webp"
           alt=""
           draggable={false}
-          className="absolute bottom-0 right-[-10%] z-[4] h-auto w-[115%] select-none opacity-90 contrast-[1.05] sm:right-0 sm:w-[88%] lg:w-[74%]"
+          decoding="async"
+          fetchPriority="high"
+          className="absolute bottom-[16%] right-[-14%] z-[4] h-auto w-[135%] select-none opacity-95 contrast-[1.05] sm:bottom-0 sm:right-0 sm:w-[88%] sm:opacity-90 lg:w-[74%]"
         />
 
         {/* Atmospheric valley haze between the background mountains and foreground ridge */}
         <div
-          className="absolute inset-x-0 bottom-[2%] z-[5] h-[140px] blur-[44px] sm:h-[180px] lg:h-[220px]"
+          className="absolute inset-x-0 bottom-[14%] z-[5] h-[200px] sm:bottom-0 sm:h-[240px] lg:h-[280px]"
           style={{
             background:
-              "radial-gradient(ellipse 85% 65% at 45% 85%, rgba(147,197,253,0.20) 0%, rgba(59,130,246,0.14) 45%, transparent 78%)",
-          }}
-        />
-        <div
-          className="absolute inset-x-0 bottom-0 z-[5] h-[170px] blur-[48px] sm:h-[220px] lg:h-[260px]"
-          style={{
-            background:
-              "linear-gradient(to top, rgba(2,62,125,0.24) 0%, rgba(4,102,200,0.14) 45%, transparent 100%)",
+              "radial-gradient(ellipse 85% 65% at 45% 85%, rgba(147,197,253,0.16) 0%, rgba(59,130,246,0.11) 45%, transparent 76%), linear-gradient(to top, rgba(2,62,125,0.22) 0%, rgba(4,102,200,0.11) 45%, transparent 100%)",
           }}
         />
 
         {/* Photographer sits on the same baseline as the ridge, rock extending to left edge */}
-        <div className="absolute bottom-[5%] left-0 z-[6] w-[80vw] max-w-[410px] select-none sm:bottom-[6%] sm:w-[55vw] sm:max-w-[660px] lg:bottom-[7%] lg:w-[46vw] lg:max-w-[860px]">
+        <div className="absolute bottom-[19%] left-0 z-[6] w-[82vw] max-w-[410px] select-none sm:bottom-[6%] sm:w-[55vw] sm:max-w-[660px] lg:bottom-[7%] lg:w-[46vw] lg:max-w-[860px]">
           {/* Soft hazy glow anchored directly behind the photographer silhouette for clear separation */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute left-[53%] top-[36%] z-0 h-[82%] w-[64%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[32px] sm:blur-[44px] lg:blur-[52px]"
+            className="pointer-events-none absolute left-[53%] top-[30%] z-0 h-[108%] w-[88%] -translate-x-1/2 -translate-y-1/2 rounded-full sm:top-[36%] sm:h-[104%] sm:w-[84%]"
             style={{
               background:
-                "radial-gradient(ellipse 65% 60% at 50% 50%, rgba(186,230,253,0.34) 0%, rgba(125,211,252,0.20) 40%, rgba(59,130,246,0.10) 65%, transparent 82%)",
+                "radial-gradient(ellipse 58% 54% at 50% 50%, rgba(186,230,253,0.28) 0%, rgba(125,211,252,0.15) 36%, rgba(59,130,246,0.07) 60%, transparent 78%)",
             }}
           />
           <img
             src="/hero/photographer.webp"
             alt=""
             draggable={false}
+            decoding="async"
+            fetchPriority="high"
             className="relative z-10 h-auto w-full"
           />
         </div>
+
+        {/* Mobile bottom dissolve so elevated mountains & photographer base blend seamlessly into void */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-[7] h-[24%] sm:hidden"
+          style={{
+            background:
+              "linear-gradient(to top, #020817 58%, rgba(2, 8, 23, 0.72) 80%, transparent 100%)",
+          }}
+        />
       </div>
 
       <div className="relative z-10 mx-auto max-w-[1200px] px-4 text-center sm:px-6">
         {/* Official Lumina '26 Logo + Hero Title */}
-        <FadeIn delay={0.04} yOffset={14}>
+        <FadeIn immediate delay={0.04} yOffset={14}>
           <h1 className="mx-auto mt-2 max-w-4xl text-center">
             <span className="sr-only">LUMINA &apos;26 — </span>
             <LuminaLogoGlow
-              src="/logos/lumina-logo.png"
+              src="/logos/lumina-logo.webp"
               alt="LUMINA '26"
               className="mx-auto w-[300px] max-w-[88vw] sm:w-[480px] lg:w-[620px]"
-              imgClassName="object-contain drop-shadow-[0_0_32px_rgba(4,102,200,0.45)]"
+              imgClassName="object-contain drop-shadow-[0_0_28px_rgba(4,102,200,0.45)]"
             />
           </h1>
         </FadeIn>
 
         {/* Concise Subtitle + SEDS Juniors Logo */}
-        <FadeIn delay={0.12} yOffset={14}>
-          <div className="mx-auto mt-6 flex flex-col items-center gap-3">
+        <FadeIn immediate delay={0.12} yOffset={14}>
+          <div className="mx-auto mt-4 flex flex-col items-center gap-3">
             <p className="max-w-xl text-sm leading-relaxed text-blue-100/80 sm:text-base">
-              Premiere island-wide astrophotography competition by
+              Premiere Astrophotography Competition by SEDS Juniors Sri Lanka
             </p>
             <img
-              src="/logos/seds-juniors-logo.png"
+              src="/logos/seds-juniors-logo.webp"
               alt="SEDS Juniors Sri Lanka"
+              width={104}
+              height={48}
+              decoding="async"
+              fetchPriority="high"
               className="h-10 w-auto object-contain opacity-95 sm:h-12"
             />
           </div>
         </FadeIn>
 
         {/* Primary & Secondary CTAs */}
-        <FadeIn delay={0.18} yOffset={14}>
+        <FadeIn immediate delay={0.18} yOffset={14}>
           <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
             <Link
               href="/overview"
-              className="cta-primary inline-flex items-center gap-2 rounded-full px-8 py-3.5 text-sm font-semibold"
+              className="cta-primary inline-flex h-12 w-[252px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-sm font-semibold"
             >
               Competition Overview
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 shrink-0" />
             </Link>
 
             <Link
               href="/rules"
-              className="glass-interactive inline-flex items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-medium text-slate-100"
+              className="glass-interactive inline-flex h-12 w-[252px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-sm font-medium text-slate-100"
             >
-              <BookOpen className="h-4 w-4 text-blue-300" />
+              <BookOpen className="h-4 w-4 shrink-0 text-blue-300" />
               Rules &amp; Regulations
             </Link>
           </div>
         </FadeIn>
 
         {/* Next Phase Countdown: Submissions Open December 14, 2026 */}
-        <FadeIn delay={0.24} yOffset={18}>
+        <FadeIn immediate delay={0.24} yOffset={16}>
           <div className="mx-auto mt-20 max-w-[680px]">
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/15 bg-[#001233]/75 px-4 py-1.5 backdrop-blur-md">
               <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-blue-200">
@@ -279,9 +338,9 @@ export function HeroAuroraStage() {
             <a
               href="#about"
               aria-label="Scroll down"
-              className="mx-auto mt-10 flex h-11 w-11 items-center justify-center text-blue-100/90 transition hover:text-white"
+              className="mx-auto mt-10 flex h-11 w-11 items-center justify-center text-blue-100/90 transition-colors hover:text-white"
             >
-              <ChevronDown className="h-5 w-5 animate-bounce" />
+              <ChevronDown className="animate-scroll-cue h-5 w-5" />
             </a>
           </div>
         </FadeIn>

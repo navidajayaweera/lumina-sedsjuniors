@@ -1,5 +1,3 @@
-"use client";
-
 import React from "react";
 import { Award, Check, Sparkles, Telescope, Users } from "lucide-react";
 import {
@@ -28,7 +26,7 @@ const YOUNG_AWARDS = [
 const OPEN_AWARDS = [
   "Astrophotographer of the Year – Sri Lanka 2026 (overall top performer across all categories and submissions)",
   "Best Astrophotograph of the Year 2026 — 1st Place, 1st Runner-Up, and 2nd Runner-Up",
-  "Category Awards in each of the 4 categories — Best Photograph (1st Place), 1st Runner-Up, and 2nd Runner-Up",
+  "Category Awards in each of the 4 categories — Best Photograph, 1st Runner-Up, and 2nd Runner-Up",
 ];
 
 export default function OverviewPage() {
@@ -40,7 +38,7 @@ export default function OverviewPage() {
           aria-hidden="true"
           className="hero-aurora pointer-events-none absolute inset-x-0 top-0 h-[400px] opacity-60"
         />
-        <FadeIn className="relative mx-auto max-w-[860px] text-center">
+        <FadeIn immediate className="relative mx-auto max-w-[860px] text-center">
           <h1 className="text-4xl font-bold tracking-[-0.03em] text-white sm:text-5xl">
             Lumina &apos;26{" "}
             <span className="text-[#7E98B8]">Overview</span>
@@ -80,9 +78,9 @@ export default function OverviewPage() {
           </p>
         </FadeIn>
 
-        <div className="mt-10 grid gap-6 md:grid-cols-2">
+        <StaggerGroup className="mt-10 grid gap-6 md:grid-cols-2">
           {/* Track 1: Young Competition */}
-          <FadeIn>
+          <StaggerItem>
             <div className="glass flex h-full flex-col rounded-3xl p-7 transition-colors duration-300 hover:border-blue-300/30 sm:p-8">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -124,10 +122,10 @@ export default function OverviewPage() {
                 </ul>
               </div>
             </div>
-          </FadeIn>
+          </StaggerItem>
 
           {/* Track 2: Open Competition */}
-          <FadeIn delay={0.08}>
+          <StaggerItem>
             <div className="glass flex h-full flex-col rounded-3xl p-7 transition-colors duration-300 hover:border-blue-300/30 sm:p-8">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -169,8 +167,8 @@ export default function OverviewPage() {
                 </ul>
               </div>
             </div>
-          </FadeIn>
-        </div>
+          </StaggerItem>
+        </StaggerGroup>
       </section>
 
       {/* 4 Open Categories Grid */}
@@ -185,7 +183,7 @@ export default function OverviewPage() {
               <span className="text-[#7E98B8]">Categories</span>
             </h2>
             <p className="mt-2 text-sm text-[#9FB5D1] sm:text-[15px]">
-              Four judged categories awarding Best Photograph (1st Place), 1st
+              Four judged categories awarding Best Photograph, 1st
               Runner-Up, and 2nd Runner-Up.
             </p>
           </div>

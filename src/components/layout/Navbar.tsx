@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Menu, X } from "lucide-react";
-import { FLUID_EASE } from "@/components/motion/MotionPrimitives";
+import {
+  INDICATOR_TRANSITION,
+  PANEL_TRANSITION,
+} from "@/components/motion/MotionPrimitives";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -17,15 +20,22 @@ export function Navbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
   return (
     <header className="sticky top-0 z-40 px-4 py-5 sm:px-6">
       <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-5 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         {/* Left Brand Lockup */}
         <Link href="/" className="group flex items-center lg:justify-self-start">
           <img
-            src="/logos/lumina-logo.png"
+            src="/logos/lumina-logo.webp"
             alt="Lumina '26"
-            className="h-9 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.03] sm:h-11"
+            width={156}
+            height={44}
+            decoding="async"
+            className="h-10 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.03] lg:h-11"
           />
         </Link>
 
@@ -51,7 +61,7 @@ export function Navbar() {
                 {active && (
                   <motion.span
                     layoutId="apple-nav-pill"
-                    transition={{ duration: 0.32, ease: FLUID_EASE }}
+                    transition={INDICATOR_TRANSITION}
                     className="glass-pill-active absolute inset-0 rounded-full"
                   />
                 )}
@@ -75,7 +85,7 @@ export function Navbar() {
         <div className="flex items-center gap-2 lg:hidden">
           <Link
             href="/team"
-            className="cta-primary rounded-full px-4 py-1.5 text-xs font-semibold"
+            className="cta-primary inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-semibold"
           >
             Contact
           </Link>
@@ -97,8 +107,8 @@ export function Navbar() {
             initial={{ opacity: 0, y: -10, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.98 }}
-            transition={{ duration: 0.25, ease: FLUID_EASE }}
-            className="mx-auto mt-3 max-w-[1280px] overflow-hidden rounded-3xl border border-white/10 bg-[#030a1c]/90 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur-xl lg:hidden"
+            transition={PANEL_TRANSITION}
+            className="absolute inset-x-4 top-[calc(100%-0.5rem)] z-50 mx-auto max-w-[1280px] overflow-hidden rounded-3xl border border-white/10 bg-[#030a1c]/95 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur-md sm:inset-x-6 lg:hidden"
           >
             <div className="space-y-1">
               {NAV_LINKS.map((link) => {
