@@ -3,24 +3,26 @@
 import React, { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Minus, Plus } from "lucide-react";
-import { FadeIn, FLUID_EASE } from "@/components/motion/MotionPrimitives";
-import type { AnnouncementItem } from "@/lib/data/types";
+import {
+  ACCORDION_TRANSITION,
+  FadeIn,
+  INDICATOR_TRANSITION,
+  PANEL_TRANSITION,
+} from "@/components/motion/MotionPrimitives";
 
-type FaqCategory = "GENERAL" | "RULES" | "SUBMISSIONS" | "UPDATES";
+type FaqCategory = "GENERAL" | "SUBMISSIONS" | "TIMELINE";
 
 interface FaqItem {
   id: string;
   category: FaqCategory;
   question: string;
   answer: string;
-  tags: string[];
 }
 
 const TABS: { id: FaqCategory; label: string }[] = [
   { id: "GENERAL", label: "General" },
-  { id: "RULES", label: "Rules & RAW" },
   { id: "SUBMISSIONS", label: "Submissions" },
-  { id: "UPDATES", label: "Live Updates" },
+  { id: "TIMELINE", label: "Timeline" },
 ];
 
 const STATIC_FAQS: FaqItem[] = [
@@ -29,86 +31,98 @@ const STATIC_FAQS: FaqItem[] = [
     category: "GENERAL",
     question: "Who can participate in Lumina '26?",
     answer:
-      "Lumina '26 is open to all school students and amateur/independent astrophotographers across Sri Lanka. Choose either the Young Competition (age 18 & below on Dec 28, 2026) or the Open Competition (all ages).",
-    tags: ["Sri Lanka Wide", "Young (≤18)", "Open Division"],
+      "Lumina '26 is open to all Sri Lankan citizens with an interest in astrophotography, from school students to working professionals. Choose either the Young Competition (aged 18 or below as of December 31, 2026) or the Open Competition (all ages).",
   },
   {
     id: "gen-2",
     category: "GENERAL",
-    question: "Can I enter both Young and Open divisions?",
+    question: "Can I enter both the Young and Open tracks?",
     answer:
-      "No. To ensure fairness across age groups, each competitor may participate in one division only. Young participants may submit up to 5 entries; Open participants may submit up to 3 entries per category (12 total).",
-    tags: ["Single-Division Lock", "Max 5 Young", "Max 12 Open"],
+      "No. Each individual may participate in only one track. Participants aged 18 or below may choose to enter the Open Competition instead, provided they do not submit any entries to the Young Competition. Young allows up to 5 photos total; Open allows up to 3 per category across 4 categories (12 max).",
   },
   {
     id: "gen-3",
     category: "GENERAL",
-    question: "Are the educational webinars free to attend?",
+    question: "What are the categories and awards in Lumina '26?",
     answer:
-      "Yes. All three technical Zoom modules (Dec 1 – Dec 20, 2026) covering Foundations, Deep-Sky/Planetary Imaging, and Post-Processing are free for Sri Lankan participants and school astronomy clubs.",
-    tags: ["Zoom Sessions", "Dec 1 – 20", "Free Access"],
+      "The Young Competition is evaluated in a single judging pool awarding Young Astrophotographer of the Year – Sri Lanka 2026 and Best Amateur Astrophotograph (1st Place, 1st & 2nd Runner-Up). The Open Competition features four categories — Deep Sky Imaging, Lunar, Solar & Planetary Imaging, Nightscapes, and People & Space — along with Astrophotographer of the Year and Best Astrophotograph awards.",
   },
   {
-    id: "rul-1",
-    category: "RULES",
-    question: "Do I need to upload an unedited RAW file?",
+    id: "gen-4",
+    category: "GENERAL",
+    question: "How do I opt into the Special Awards?",
     answer:
-      "Yes. Every entry requires both a final processed JPEG/PNG (max 25 MB) and the untouched camera RAW (.CR2, .CR3, .NEF, .ARW, .DNG, .TIFF) or original smartphone source file (max 50 MB) for private authenticity verification.",
-    tags: ["Mandatory RAW", "EXIF Verified", "Private Audit"],
-  },
-  {
-    id: "rul-2",
-    category: "RULES",
-    question: "What post-processing techniques are allowed vs. prohibited?",
-    answer:
-      "Calibration frames (darks, flats, bias), stacking, noise reduction, background flattening, and natural color stretching are allowed. AI generative fill, pasted celestial objects, and remote commercial observatory data are strictly prohibited.",
-    tags: ["Stacking Allowed", "Zero AI Fill", "Original Data Only"],
+      "Select the corresponding checkboxes on the official submission form when uploading your entry to be considered for Most Popular Photograph (public voting on SEDS Juniors social media), Best Mobile Photograph (requires full mobile device specifications), or Best Astroprocessor of the Year (requires a detailed processing workflow breakdown).",
   },
   {
     id: "sub-1",
     category: "SUBMISSIONS",
-    question: "What is the valid image capture window?",
+    question: "What are the file format and size requirements?",
     answer:
-      "All submitted photographs must have been captured entirely by you between January 1, 2026 and December 28, 2026 (submission closing date).",
-    tags: ["Jan 1 – Dec 28, 2026", "EXIF Date Check"],
+      "Final processed images must be submitted as .jpg or .jpeg files in the sRGB color space, with a minimum resolution of Full HD (1920 × 1080) and a maximum file size of 4 MB. Watermarks, borders, and text overlays are not permitted.",
   },
   {
     id: "sub-2",
     category: "SUBMISSIONS",
-    question: "How does mobile astrophotography qualify for awards?",
+    question: "How is raw data verified for each submission?",
     answer:
-      "Simply toggle 'Captured exclusively on smartphone hardware' during Step 2 of submission. Eligible Open Competition entries automatically compete for the Best Mobile Photograph special award.",
-    tags: ["Smartphone Hardware", "Best Mobile Award"],
+      "Every entry requires a valid Google Drive link set to 'Anyone with the link can view' containing original unedited subframes (Lights and calibration frames) for stacked images, or the unedited RAW / straight-out-of-camera image for single exposures, plus a setup photo or workflow screenshots.",
+  },
+  {
+    id: "sub-3",
+    category: "SUBMISSIONS",
+    question: "What processing and composite techniques are allowed?",
+    answer:
+      "Stacking, calibration, and same-location composites (foreground blends, focus blends, tracked-sky/untracked-foreground blends, and astronomical sequences) are permitted. AI generation or AI upscaling, remote observatory data, sky replacements from another location or time, and watermarks or text overlays are strictly prohibited.",
+  },
+  {
+    id: "sub-4",
+    category: "SUBMISSIONS",
+    question: "Can I edit or replace my entries after submitting?",
+    answer:
+      "Yes. Competitors may edit, replace, or update their submitted entries at any time until the submission portal closes on December 31, 2026, at 11:59 PM (SLST), after which all submissions become final.",
+  },
+  {
+    id: "time-1",
+    category: "TIMELINE",
+    question: "When must submitted photographs have been captured?",
+    answer:
+      "All submitted photographs must be captured within the official 2026 capture window: between January 1, 2026, and December 31, 2026. Images captured outside this period are not eligible.",
+  },
+  {
+    id: "time-2",
+    category: "TIMELINE",
+    question: "When does the submission portal open and close?",
+    answer:
+      "The official submission portal opens on December 14, 2026, and closes on December 31, 2026, at 11:59 PM (SLST). Late submissions will not be accepted.",
+  },
+  {
+    id: "time-3",
+    category: "TIMELINE",
+    question: "When is the educational webinar series held?",
+    answer:
+      "The virtual Zoom webinar series runs from December 1 to December 20, 2026, covering three modules: Foundations of Astrophotography, Deep-Sky & Solar System Imaging, and Post-Processing & Data Reduction.",
+  },
+  {
+    id: "time-4",
+    category: "TIMELINE",
+    question: "When do public voting, judging, and results release take place?",
+    answer:
+      "Submission review and raw data verification take place during the 1st week of January 2027, Most Popular public voting runs from January 4 to 8, 2027, independent judging takes place across the 1st and 2nd weeks of January 2027, and official results are released in the 3rd week of January 2027.",
   },
 ];
 
-export function TabbedFaq({
-  announcements,
-}: {
-  announcements: AnnouncementItem[];
-}) {
+export function TabbedFaq() {
   const [activeTab, setActiveTab] = useState<FaqCategory>("GENERAL");
   const [openId, setOpenId] = useState<string | null>("gen-1");
 
   const items = useMemo<FaqItem[]>(() => {
-    if (activeTab === "UPDATES") {
-      return announcements.map((a) => ({
-        id: a.id,
-        category: "UPDATES",
-        question: a.title,
-        answer: a.body,
-        tags: [a.tag, a.publishedAt],
-      }));
-    }
     return STATIC_FAQS.filter((item) => item.category === activeTab);
-  }, [activeTab, announcements]);
+  }, [activeTab]);
 
   const handleTabChange = (tab: FaqCategory) => {
     setActiveTab(tab);
-    const nextFirst =
-      tab === "UPDATES"
-        ? announcements[0]?.id ?? null
-        : STATIC_FAQS.find((f) => f.category === tab)?.id ?? null;
+    const nextFirst = STATIC_FAQS.find((f) => f.category === tab)?.id ?? null;
     setOpenId(nextFirst);
   };
 
@@ -139,17 +153,17 @@ export function TabbedFaq({
                   <>
                     <motion.span
                       layoutId="faq-tab-glow"
-                      transition={{ duration: 0.3, ease: FLUID_EASE }}
+                      transition={INDICATOR_TRANSITION}
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 bottom-0 h-8 rounded-full blur-md"
+                      className="pointer-events-none absolute -inset-x-2 bottom-0 h-9 rounded-full"
                       style={{
                         background:
-                          "radial-gradient(ellipse at 50% 100%, rgba(4, 102, 200, 0.65) 0%, transparent 75%)",
+                          "radial-gradient(ellipse 65% 80% at 50% 100%, rgba(4, 102, 200, 0.52) 0%, transparent 75%)",
                       }}
                     />
                     <motion.span
                       layoutId="faq-tab-line"
-                      transition={{ duration: 0.3, ease: FLUID_EASE }}
+                      transition={INDICATOR_TRANSITION}
                       className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-gradient-to-r from-[#0466C8] via-blue-100 to-[#0466C8]"
                     />
                   </>
@@ -161,31 +175,29 @@ export function TabbedFaq({
         </div>
       </FadeIn>
 
-      {/* Numbered Monospace Rows (001) - (00N) */}
-      <div className="divide-y divide-blue-200/10">
-        {items.length === 0 && (
-          <div className="py-10 text-center text-sm text-[#7E98B8]">
-            No official announcements published yet.
-          </div>
-        )}
-        {items.map((item, idx) => {
-          const isOpen = openId === item.id;
-          const num = `(${String(idx + 1).padStart(3, "0")})`;
+      {/* Accordion Rows */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={PANEL_TRANSITION}
+          className="divide-y divide-blue-200/10"
+        >
+          {items.map((item) => {
+            const isOpen = openId === item.id;
 
-          return (
-            <div key={item.id} className="py-5 sm:py-6">
-              <button
-                type="button"
-                onClick={() => setOpenId(isOpen ? null : item.id)}
-                aria-expanded={isOpen}
-                className="group flex w-full items-start justify-between gap-4 text-left"
-              >
-                <div className="grid flex-1 gap-2 sm:grid-cols-12 sm:items-center sm:gap-6">
-                  <span className="font-mono text-xs tabular-nums text-[#8FA8C8] sm:col-span-2">
-                    {num}
-                  </span>
+            return (
+              <div key={item.id} className="py-5 sm:py-6">
+                <button
+                  type="button"
+                  onClick={() => setOpenId(isOpen ? null : item.id)}
+                  aria-expanded={isOpen}
+                  className="group flex w-full items-start justify-between gap-4 text-left"
+                >
                   <span
-                    className={`text-sm font-medium transition-colors sm:col-span-10 sm:text-base ${
+                    className={`flex-1 text-sm font-medium transition-colors sm:text-base ${
                       isOpen
                         ? "text-white"
                         : "text-slate-200 group-hover:text-blue-200"
@@ -193,57 +205,44 @@ export function TabbedFaq({
                   >
                     {item.question}
                   </span>
-                </div>
 
-                <span
-                  className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                    isOpen
-                      ? "border-blue-300/50 bg-[#0466C8]/25 text-blue-100"
-                      : "border-blue-200/15 bg-[#001845]/70 text-[#7E98B8] group-hover:text-white"
-                  }`}
-                >
-                  {isOpen ? (
-                    <Minus className="h-3.5 w-3.5" />
-                  ) : (
-                    <Plus className="h-3.5 w-3.5" />
-                  )}
-                </span>
-              </button>
-
-              <AnimatePresence initial={false}>
-                {isOpen && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.28, ease: FLUID_EASE }}
-                    className="overflow-hidden"
+                  <motion.span
+                    animate={{ rotate: isOpen ? 180 : 0 }}
+                    transition={PANEL_TRANSITION}
+                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                      isOpen
+                        ? "border-blue-300/50 bg-[#0466C8]/25 text-blue-100"
+                        : "border-blue-200/15 bg-[#001845]/70 text-[#7E98B8] group-hover:text-white"
+                    }`}
                   >
-                    <div className="grid pt-4 sm:grid-cols-12 sm:gap-6">
-                      <div className="hidden sm:col-span-2 sm:block" />
-                      <div className="sm:col-span-10">
-                        <p className="max-w-2xl text-sm leading-relaxed text-[#9FB5D1]">
-                          {item.answer}
-                        </p>
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          {item.tags.map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-md border border-blue-200/15 bg-[#001845]/80 px-2.5 py-1 font-mono text-[11px] text-blue-200/90"
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          );
-        })}
-      </div>
+                    {isOpen ? (
+                      <Minus className="h-3.5 w-3.5" />
+                    ) : (
+                      <Plus className="h-3.5 w-3.5" />
+                    )}
+                  </motion.span>
+                </button>
+
+                <AnimatePresence initial={false}>
+                  {isOpen && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={ACCORDION_TRANSITION}
+                      className="overflow-hidden"
+                    >
+                      <p className="max-w-3xl pt-3.5 text-sm leading-relaxed text-[#9FB5D1]">
+                        {item.answer}
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            );
+          })}
+        </motion.div>
+      </AnimatePresence>
     </section>
   );
 }

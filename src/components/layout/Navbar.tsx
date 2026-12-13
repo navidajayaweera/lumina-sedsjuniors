@@ -1,19 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Menu,
-  X,
   FolderCheck,
   LogIn,
   LogOut,
+  Menu,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import { useLumina } from "@/lib/data/store";
-import { FLUID_EASE } from "@/components/motion/MotionPrimitives";
+import {
+  INDICATOR_TRANSITION,
+  PANEL_TRANSITION,
+} from "@/components/motion/MotionPrimitives";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -25,40 +28,35 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const pathname = usePathname();
-  const {
-    user,
-    userRole,
-    setDrawerOpen,
-    mySubmissions,
-    signOut,
-  } = useLumina();
+  const { user, userRole, setDrawerOpen, mySubmissions, signOut } = useLumina();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const myCount = mySubmissions.filter((s) => s.status !== "WITHDRAWN").length;
   const isStaff = userRole === "admin" || userRole === "judge";
 
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
   return (
     <header className="sticky top-0 z-40 px-4 py-5 sm:px-6">
-      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-5">
+      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr]">
         {/* Left Brand Lockup */}
-        <Link href="/" className="group flex items-center gap-3">
+        <Link href="/" className="group flex items-center xl:justify-self-start">
           <img
-            src="/logos/lumina-logo.png"
+            src="/logos/lumina-logo.webp"
             alt="Lumina '26"
-            className="h-9 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.03] sm:h-11"
+            width={156}
+            height={44}
+            decoding="async"
+            className="h-10 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.03] lg:h-11"
           />
-          <span className="hidden text-xs font-medium tracking-wide text-slate-400 sm:inline">
-            seds{" "}
-            <span className="bg-gradient-to-r from-red-500 to-fuchsia-500 bg-clip-text font-semibold text-transparent">
-              Juniors
-            </span>
-          </span>
         </Link>
 
         {/* Floating Center Capsule */}
         <nav
           aria-label="Primary navigation"
-          className="glass-capsule hidden items-center gap-1.5 rounded-full p-2 lg:flex"
+          className="glass-capsule hidden items-center gap-1 rounded-full p-2 lg:flex xl:gap-1.5 xl:justify-self-center"
         >
           {NAV_LINKS.map((link) => {
             const active =
@@ -70,14 +68,14 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`relative rounded-full px-5 py-2 text-sm font-medium transition-all duration-300 ${
+                className={`relative rounded-full px-4 py-2 text-sm font-medium transition-all duration-300 xl:px-5 ${
                   active ? "text-white" : "text-slate-300 hover:text-white"
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="apple-nav-pill"
-                    transition={{ duration: 0.32, ease: FLUID_EASE }}
+                    transition={INDICATOR_TRANSITION}
                     className="glass-pill-active absolute inset-0 rounded-full"
                   />
                 )}
@@ -88,13 +86,13 @@ export function Navbar() {
         </nav>
 
         {/* Right Actions */}
-        <div className="hidden items-center gap-2.5 lg:flex">
+        <div className="hidden items-center gap-2 lg:flex xl:gap-2.5 xl:justify-self-end">
           {user ? (
             <>
               {isStaff && (
                 <Link
                   href="/admin"
-                  className="glass-capsule inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-medium text-blue-200 transition-all duration-300 hover:border-blue-300/45 hover:text-white"
+                  className="glass-capsule inline-flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-medium text-blue-200 transition-all duration-300 hover:border-blue-300/45 hover:text-white"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
                   <span>Committee</span>
@@ -156,7 +154,7 @@ export function Navbar() {
         <div className="flex items-center gap-2 lg:hidden">
           <Link
             href="/submit"
-            className="cta-primary rounded-full px-4 py-1.5 text-xs font-semibold"
+            className="cta-primary inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-semibold"
           >
             Submit
           </Link>
@@ -178,8 +176,8 @@ export function Navbar() {
             initial={{ opacity: 0, y: -10, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.98 }}
-            transition={{ duration: 0.25, ease: FLUID_EASE }}
-            className="glass-capsule mx-auto mt-3 max-w-[1280px] overflow-hidden rounded-3xl p-4 lg:hidden"
+            transition={PANEL_TRANSITION}
+            className="absolute inset-x-4 top-[calc(100%-0.5rem)] z-50 mx-auto max-w-[1280px] overflow-hidden rounded-3xl border border-white/10 bg-[#030a1c]/95 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur-md sm:inset-x-6 lg:hidden"
           >
             <div className="space-y-1">
               {NAV_LINKS.map((link) => {

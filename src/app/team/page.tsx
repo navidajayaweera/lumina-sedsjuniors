@@ -1,7 +1,5 @@
-"use client";
-
 import React from "react";
-import { Mail, Phone, ArrowUpRight } from "lucide-react";
+import { Mail, ArrowUpRight } from "lucide-react";
 import {
   OFFICIAL_EMAIL,
   ORGANIZING_COMMITTEE,
@@ -21,14 +19,14 @@ export default function TeamPage() {
           aria-hidden="true"
           className="hero-aurora pointer-events-none absolute inset-x-0 top-0 h-[360px] opacity-55"
         />
-        <FadeIn className="relative mx-auto max-w-[820px] text-center">
+        <FadeIn immediate className="relative mx-auto max-w-[820px] text-center">
           <h1 className="text-4xl font-bold tracking-[-0.03em] text-white sm:text-5xl">
             Committee{" "}
             <span className="text-[#7E98B8]">&amp; Contact</span>
           </h1>
           <p className="mx-auto mt-3 max-w-lg text-sm text-[#9FB5D1] sm:text-base">
-            For inquiries regarding submission procedures, technical issues, or
-            webinar schedules, contact the Lumina &apos;26 Organizing Committee.
+            For inquiries regarding competition rules, eligibility, or
+            technical details, contact the Lumina &apos;26 Organizing Committee.
           </p>
         </FadeIn>
       </section>
@@ -48,18 +46,7 @@ export default function TeamPage() {
                   </h2>
                 </div>
 
-                <div className="mt-6 divide-y divide-blue-200/10 border-t border-blue-200/10">
-                  <a
-                    href={`tel:${member.phone.replace(/\s+/g, "")}`}
-                    className="group/row flex items-center justify-between py-3 font-mono text-xs text-slate-200 transition-colors hover:text-white"
-                  >
-                    <span className="inline-flex items-center gap-2.5">
-                      <Phone className="h-3.5 w-3.5 text-blue-300/90" />
-                      {member.phone}
-                    </span>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-[#647D9E] transition-transform group-hover/row:-translate-y-0.5 group-hover/row:translate-x-0.5 group-hover/row:text-blue-200" />
-                  </a>
-
+                <div className="mt-6 border-t border-blue-200/10">
                   <a
                     href={`mailto:${member.email}`}
                     className="group/row flex items-center justify-between py-3 text-xs text-[#9FB5D1] transition-colors hover:text-white"

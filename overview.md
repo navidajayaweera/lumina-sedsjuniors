@@ -29,29 +29,31 @@ The initiative is structured to serve:
 
 ## 2. Competition Tracks, Categories & Awards
 
-> **Participation Rule:** 1 competitor can participate in only 1 category *(see Section 7 for open items to reconcile with the Open Competition multi-category entry limit)*.
+> **Participation Rule:** The competition is open to all Sri Lankan citizens with an interest in astrophotography, from school students to working professionals. The competition is divided into two separate tracks, and each individual may participate in **only one track**. Participants aged 18 or below may choose to enter the Open Competition instead, provided they do not submit any entries to the Young Competition.
 
-### 2.1 Young Competition (Age 18 & Below)
-- **Entry Limit:** Maximum **5 entries** per competitor.
+### 2.1 Young Competition (Under 18)
+- **Eligibility & Entry Limit:** Exclusively for participants who are **18 years of age or younger as of December 31, 2026**. No subcategories; all submitted photographs are evaluated together in a single judging pool. Maximum **5 photographs** in total per competitor.
 - **Awards:**
-  - **Young Astrophotographer of the Year Sri Lanka 2026**
-  - **Best Amateur Astrophotograph of the Year 2026** (Winner, Runner-up, 2nd Runner-up)
-  - **Most Popular Photograph**
+  - **Young Astrophotographer of the Year – Sri Lanka 2026:** Awarded to the overall top performer of the Young Competition, evaluated across all 5 of their submissions.
+  - **Best Amateur Astrophotograph of the Year 2026 (Young Category):** Awarded to the top individual photographs selected from all Young Competition submissions, recognizing **1st Place, 1st Runner-Up, and 2nd Runner-Up**.
 
-### 2.2 Open Competition (Open to Anyone, Including Young Competition Participants)
-- **Entry Limit:** Maximum **3 entries per category** per competitor (**12 entries** maximum across all 4 categories).
-- **Overall Awards:**
-  - **Astrophotographer of the Year Sri Lanka 2026**
-  - **Best Astrophotograph of the Year 2026** (Winner, Runner-up, 2nd Runner-up)
-- **Competition Categories** *(each awards Category Best Photograph, Runner-up, and 2nd Runner-up)*:
-  1. **Deep Sky Imaging:** Galaxies, Star Clusters, Nebulae & All Deep-Sky Objects (DSO).
-  2. **Lunar / Solar & Planetary Imaging (Solar System):** Moon, Sun (with appropriate filters), Planets, Asteroids, Alignments, Comets, Meteors, etc.
-  3. **Nightscapes:** Wide-Field Imaging, Milky Way, Constellations, star trails, and celestial events integrated with terrestrial landscapes.
-  4. **People and Space:** Man-made structures/activities and astronomy, ISS transits/passes, and light pollution.
-- **Special Awards:**
-  - **Most Popular Photograph** *(Public Choice)*
-  - **Best Mobile Photograph** *(Best mobile astrophotography)*
-  - **Best Astroprocessor of the Year** *(For the best astrophotography pre- and post-processing)*
+### 2.2 Open Competition
+- **Eligibility & Entry Limit:** Open to all Sri Lankan citizens regardless of age, including participants aged 18 or below who choose not to enter the Young Competition. Maximum **3 photographs per category** across 4 categories (**12 photographs** maximum per competitor).
+- **Competition Categories:**
+  1. **Deep Sky Imaging:** Photographs capturing objects beyond our Solar System, including galaxies, nebulae, star clusters, and other Deep Sky Objects (DSOs).
+  2. **Lunar, Solar, and Planetary Imaging:** Photographs capturing objects and phenomena within our Solar System, including the Moon, the Sun, planets, asteroids, comets, planetary alignments, and other Solar System events.
+  3. **Nightscapes:** Wide-field compositions showcasing the night sky and astronomical objects alongside terrestrial landscapes, including the Milky Way, constellations, wide-field night sky photography, and star trails.
+  4. **People and Space:** Photographs illustrating the connection between humans, technology, and astronomy, including human-made objects related to space exploration, the International Space Station (ISS), artificial satellites, astronomy-related human activities, and light pollution and its effects on the night sky.
+- **Awards:**
+  - **Astrophotographer of the Year – Sri Lanka 2026:** Awarded to the overall top performer of the Open Competition, evaluated across all categories and submissions.
+  - **Best Astrophotograph of the Year 2026:** Awarded to the top individual photographs selected across the entire Open Competition, recognizing **1st Place, 1st Runner-Up, and 2nd Runner-Up**.
+  - **Category Awards:** Presented separately for each of the four categories, recognizing **Best Photograph (1st Place), 1st Runner-Up, and 2nd Runner-Up**.
+
+### 2.3 Special Awards
+In addition to the main and category awards, three special awards are presented across the competition (participants must select the corresponding checkboxes on the official submission form when uploading their entries):
+- **Most Popular Photograph:** Awarded to the photograph that receives the highest number of public votes during the official voting period.
+- **Best Mobile Photograph:** Awarded to the finest astrophotograph captured using a mobile phone (complete mobile device specifications required in the equipment section).
+- **Best Astroprocessor of the Year:** Awarded to the participant who demonstrates exceptional astrophotography image processing skills across both pre-processing and post-processing stages (comprehensive processing workflow breakdown required).
 
 ---
 
@@ -65,92 +67,88 @@ Conducted virtually via Zoom, featuring sessions hosted by both local and intern
 - **Module 2 – Deep-Sky & Solar System Imaging:** Planetary capturing, tracking mounts, polar alignment, and exposure calibration.
 - **Module 3 – Post-Processing & Data Reduction:** Stacking algorithms, noise reduction, color calibration, stretch techniques, and ethics in processing.
 
-### Phase 2: Submission Window & Intake (Dec 2 – Dec 28, 2026)
-- Submission portal opens on **December 2, 2026**.
-- Participants upload original celestial imagery captured between **January 1, 2026, and December 28, 2026**, alongside required raw metadata (EXIF data and original unedited files) for verification.
-- Submissions strictly close on **December 28, 2026**.
+### Phase 2: Submission Window & Intake (Dec 14 – Dec 31, 2026)
+- Submission portal opens on **December 14, 2026**.
+- Participants upload original celestial imagery captured between **January 1, 2026, and December 31, 2026**, alongside required metadata, processing workflow details, and a Google Drive verification link containing unedited raw data.
+- Competitors may edit, replace, or lock in their entries at any time until the portal closes on **December 31, 2026, at 11:59 PM (SLST)**, after which all submissions become final.
 
-### Phase 3: Dual Evaluation & Public Voting (Dec 28, 2026 – Jan 4, 2027)
-- **Expert Panel Review (Dec 28, 2026 – Jan 4, 2027):** Technical assessment by qualified judges based on composition, data quality, focus, and processing discipline.
-- **Public Choice Voting (Dec 28, 2026 – Jan 1, 2027):** Official social media showcase featuring top shortlisted entries for public engagement awards.
+### Phase 3: Review, Public Voting & Judging (Jan 1 – Jan 14, 2027)
+- **Submission Review & Finalization (January 1st Week, 2027):** Raw data verification, metadata checks, and eligibility finalization.
+- **Most Popular Voting Period (January 4 – 8, 2027):** Public voting on official SEDS Juniors social media platforms for opted-in entries.
+- **Judging Period (January 1st – 2nd Week, 2027):** Independent panel evaluation across all tracks and categories.
 
-### Phase 4: Results & Conclusion (Jan 8 – Jan 9, 2027)
-- **Results Announcement (Jan 8, 2027):** Announcement of category winners, overall champion, special awards, and runner-ups.
-- **Awarding Ceremony & Wrap-up (Jan 9, 2027):** Virtual awarding ceremony and distribution of prizes, physical certificates, and customized keytags/trophies.
+### Phase 4: Results Release (January 3rd Week, 2027)
+- **Results Released (January 3rd Week, 2027):** Official announcement of track winners, category awards, and special award recipients.
 
 ### Project Key Milestones
 
-| Stage / Task | Start Date | Completion Date | Primary Deliverable |
-| :--- | :--- | :--- | :--- |
-| Concept & Requisition | Nov 12, 2026 | Nov 24, 2026 | Approved Proposal & Requisition Form |
-| PR Campaign Launch | Nov 30, 2026 | Dec 02, 2026 | Promotional Flyers & Registration Forms |
-| Educational Webinars | Dec 01, 2026 | Dec 20, 2026 | 3 Tech Sessions via Zoom |
-| Submissions Window | Dec 02, 2026 | Dec 28, 2026 | Digital Submission Intake Portal |
-| Panel Evaluation | Dec 28, 2026 | Jan 04, 2027 | Verified Marksheets & Judge Feedback |
-| Public Voting Window | Dec 28, 2026 | Jan 01, 2027 | Social Media Engagement Track |
-| Results Announcement | Jan 08, 2027 | Jan 08, 2027 | Winners Announcement Flyer |
-| Official Conclusion | Jan 09, 2027 | Jan 09, 2027 | Certificate Distribution & Event Wrap-up |
+| Stage / Task | Timeline | Primary Deliverable |
+| :--- | :--- | :--- |
+| Project Intro & Initialization | December 1st – 2nd Week, 2026 | Competition launch, guidelines release, and participant onboarding |
+| Submissions Open | December 14, 2026 | Official web submission portal opens |
+| Submissions Close | December 31, 2026 (11:59 PM SLST) | Portal closes and all submissions become final |
+| Submission Review & Finalization | January 1st Week, 2027 | Raw data verification, metadata checks, and eligibility finalization |
+| Most Popular Voting Period | January 4 – 8, 2027 | Official SEDS Juniors social media public voting |
+| Judging Period | January 1st – 2nd Week, 2027 | Independent judging panel evaluation |
+| Results Released | January 3rd Week, 2027 | Official winners and special awards announcement |
 
 ---
 
-## 4. Official Rules & Regulations (Draft)
+## 4. Official Rules & Regulations
 
-### 4.1 Eligibility & Registration
-- **Target Participants:** Open to school students and astrophotography enthusiasts across Sri Lanka.
-  - **Young Competition:** Age 18 & below.
-  - **Open Competition:** Open to anyone, including participants eligible for the Young Competition.
-- **Image Capture Window:** All submitted images must have been captured within the one-year window from **January 1, 2026**, to the **Submission Closing Date (December 28, 2026)**.
-- **Individual Entry:** All submissions must be submitted by individual participants. Group entries are prohibited unless explicitly specified in a dedicated team category.
-- **Registration Requirement:** Participants must complete the official Lumina '26 registration form prior to submitting entries. Information provided must be accurate and verifiable.
+### 4.1 General Guidelines
+- All submitted photographs must have been captured within the year 2026, specifically between **January 1, 2026, and December 31, 2026**.
+- The official submission portal opens on **December 14, 2026**, and closes on **December 31, 2026, at 11:59 PM (SLST)**. Competitors may edit, replace, or lock in their entries at any time until the portal closes on December 31, 2026, after which all submissions become final.
+- All entries must be submitted **exclusively through the official web portal**.
+- Photographs captured using *mobile phones, DSLR or mirrorless cameras, or dedicated astronomy cameras* are accepted.
+- Every submitted image must be **original work captured solely by the participant**. Submitting photographs or composite elements taken by another person, downloaded from the internet, or sourced from external archives is **strictly prohibited**.
+- Data acquired via *rented remote telescopes, shared online observatories, or public astronomical archives* cannot be used. All data must be captured using equipment **directly operated by the participant**.
+- **Artificial intelligence (AI) generated or AI-enhanced images are strictly prohibited.** Any entry suspected of utilizing *generative AI, AI upscaling, or AI detail-reconstruction tools* will be verified against raw data and disqualified if found in violation.
+- Composite techniques such as *foreground blends, focus blends, tracked-sky and untracked-foreground blends, and astronomical sequence compositions (such as lunar eclipse progressions)* are permitted, provided all exposures are captured from the **exact same physical location**.
+- **Artificial manipulations are strictly prohibited**, including *the addition of artificial HDR moons, replacing skies with night sky exposures taken at a different location or time, or inserting celestial objects not physically present in the scene*.
+- Entries containing *watermarks, timestamps, dates, logos, borders, or text overlays* will be **rejected**.
+- All technical acquisition and workflow details must be accurate and complete, as this information is **directly evaluated during judging**.
+- **Full copyright remains with the photographer at all times.** By submitting an entry, participants grant SEDS Juniors non-exclusive permission to display their photographs with proper photographer credit on the official SEDS Juniors website and social media channels for promotional and educational purposes.
+- Participants who opt into the **Most Popular Photograph** award grant SEDS Juniors permission to publish their submitted entries on official SEDS Juniors social media platforms strictly for public voting purposes.
 
-### 4.2 Submission Categories & Technical Specifications
-- **File Formats:** Final processed images must be submitted in high-resolution **JPEG** or **PNG** format.
-- **Raw Verification:** Participants **MUST** upload the unedited **RAW** file (or original untouched smartphone JPG) alongside **EXIF metadata**:
-  - ISO
-  - Exposure Time
-  - Aperture
-  - Focal Length
-  - Camera / Lens Model
-  - Date / Time
-  - Location
-- **Draft Categories & Entry Limits Note:**
-  - *Updated Structure (Section 2):* Young Competition allows up to **5 entries** per competitor; Open Competition covers **Deep Sky Imaging**, **Lunar/Solar & Planetary Imaging**, **Nightscapes**, and **People and Space** with up to **3 entries per category** (12 max), plus **Best Mobile Photograph** as a special award.
-  - *Earlier Draft Clause:* Listed **Mobile Astrophotography** as a fourth submission category alongside DSO, Solar System, and Nightscapes & Wide-Field, with a maximum of **2 entries per category**. *(To be harmonized prior to launch — see Section 7.)*
+### 4.2 Technical Specifications and Submission Requirements
 
-### 4.3 Ethics, Post-Processing & Authenticity
-- **Original Work:** All image data must be captured entirely by the participant. The use of stock photos, third-party telescope data (e.g., remote commercial observatories like iTelescope or Chilescope), or AI-generated image elements is strictly prohibited.
-- **Permissible Processing:**
-  - Basic exposure, contrast, white balance, and tone curve adjustments.
-  - Image stacking (light, dark, flat, and bias frames) to reduce noise.
-  - Star reduction, background flattening, and noise reduction techniques.
-  - Cropping and lens distortion correction.
-- **Prohibited Processing:**
-  - Adding celestial objects not present in the original exposure (e.g., pasting a fake Moon or Milky Way into a landscape).
-  - AI-based scene generation or generative fill.
-  - Extreme over-manipulation that creates scientifically inaccurate features.
+#### Image File Requirements
+- Final submitted images must have a minimum resolution of **Full HD (1920 × 1080 pixels)** and a maximum file size of **4 MB per image**. If an uncompressed final image exceeds 4 MB, a high-quality compressed version within the 4 MB limit must be uploaded.
+- All image files must be submitted in `.jpg` or `.jpeg` format using the `sRGB` color profile.
 
-### 4.4 Judging Criteria & Scoring Rubric
-Submissions will be evaluated by a designated panel of qualified judges based on a **100-point rubric**:
+#### Required Submission Metadata
+Along with each uploaded photograph, participants must provide complete and accurate information covering the following details:
+- Participants must enter the *image title, a brief description of the subject, the shooting location, the date or dates of capture, and the sky conditions during the session*.
+- Participants must list all equipment used, including the *camera or mobile phone model, optical tube assembly (OTA) or lens, mount, guide scope, and guide camera* where applicable.
+- Participants must record key acquisition settings, including *focal length, ISO speed or gain, aperture, single-frame exposure time, and total integration time*.
+- If stacking was performed, participants must specify the total number of subframes used across light frames and calibration frames (`Lights`, `Darks`, `Biases`, `Flats`, and `Dark Flats`), along with the combined total integration time.
+- Participants must describe their **complete image processing workflow**, detailing all pre-processing and post-processing steps as well as the software used.
 
-| Criteria | Max Points | Evaluation Focus |
-| :--- | :---: | :--- |
-| **Technical Quality** | 30 | Focus accuracy, signal-to-noise ratio, star trailing control, tracking precision. |
-| **Processing Skill** | 25 | Natural color balance, detail retrieval, lack of processing artifacts/halos. |
-| **Composition & Aesthetics** | 25 | Framing, foreground alignment (for nightscapes), visual impact, creativity. |
-| **Difficulty & Execution** | 20 | Target challenge, equipment constraints, acquisition conditions, detail depth. |
-| **Total** | **100** | |
+#### Raw Data and Verification Proof
+- Participants must submit a valid Google Drive link with sharing permissions set to **"Anyone with the link can view"** containing verification proof for every submitted entry.
+- For stacked images, the Google Drive folder must include the **original unedited subframes** (`Lights` and calibration frames). For single-exposure images, the folder must include the **original unedited RAW file or straight-out-of-camera original image** with zero processing applied.
+- The Google Drive folder must also include a *photograph of the participant's imaging setup on location or screenshots documenting their image processing workflow*.
 
-### 4.5 Public Voting & Social Media Engagement
-- The **"Most Popular Photograph" / "People's Choice Award"** will be evaluated via public voting on official social media platforms between **December 28, 2026, and January 1, 2027**.
-- Use of click-farms, automated bot likes, or unnatural engagement manipulation will lead to immediate disqualification from the public award category.
+### 4.3 Judging Criteria
+All eligible entries will be evaluated by an **independent panel of judges** appointed by SEDS Juniors.
 
-### 4.6 Copyright & Intellectual Property
-- **Ownership:** The participant retains full copyright of all submitted images.
-- **Usage License:** By submitting an entry, participants grant **SEDS Juniors** and **SEDS Sri Lanka** a non-exclusive, royalty-free license to use, reproduce, and display the images for promotional, educational, and exhibition purposes across digital media, websites, and publications, with full photographer attribution.
+#### Evaluation Criteria
+Judges will assess each submission across the following core areas:
+- **Technical Execution** evaluates *focus accuracy, tracking precision, exposure balance, noise control, calibration quality, and the effective utilization of the participant's equipment*.
+- **Image Processing Quality** evaluates *natural color calibration, dynamic range management, detail preservation without over-sharpening or artifacts, and adherence to authentic astrophotography processing standards*.
+- **Composition and Visual Impact** evaluates *framing, balance between celestial and terrestrial elements (where applicable), aesthetic appeal, and overall visual storytelling*.
+- **Scientific and Astronomical Value** evaluates *the rarity, timing, or astronomical significance of the captured target or phenomenon, as well as the accuracy of the accompanying astronomical description*.
+- **Workflow Transparency and Authenticity** evaluates *the completeness of the submitted acquisition metadata, clarity of the processing documentation, and verification against the raw capture files*.
 
-### 4.7 Code of Conduct & Disqualification
-- **Plagiarism:** Any attempt to submit another individual's work, fake metadata, or synthetic data will result in permanent disqualification and reporting to the participant's respective school or society.
-- **Finality of Decisions:** The decision of the Organising Committee and Judging Panel is final and non-negotiable.
+#### Selection of Category and Overall Winners
+- **Young Competition:** All entries in the Young Competition are judged in a single pool to determine 1st Place, 1st Runner-Up, and 2nd Runner-Up for Best Amateur Astrophotograph of the Year 2026. The title of **Young Astrophotographer of the Year – Sri Lanka 2026** is awarded to the participant who achieves the highest cumulative evaluation across all of their submitted entries (up to 5 images).
+- **Open Competition:** Entries within each of the four categories are judged independently to determine the category winner (1st Place), 1st Runner-Up, and 2nd Runner-Up. The highest-scoring individual photographs across all four categories are then compared to award 1st Place, 1st Runner-Up, and 2nd Runner-Up for Best Astrophotograph of the Year 2026. The title of **Astrophotographer of the Year – Sri Lanka 2026** is awarded to the participant demonstrating the highest overall consistency and excellence across their portfolio of submissions.
+
+#### Distribution of Special Awards
+- **Most Popular Photograph** is decided solely by verified public votes cast on official SEDS Juniors social media platforms among all opted-in entries, independent of the judging panel's technical scores.
+- **Best Mobile Photograph** is selected by the judging panel from all opted-in entries captured exclusively on a smartphone or mobile device, evaluated on technical execution and visual impact within the capabilities of mobile hardware.
+- **Best Astroprocessor of the Year** is selected by the judging panel from all opted-in entries across both tracks, focusing specifically on *raw data calibration, noise reduction, signal extraction, color balance, and the clarity of the submitted processing workflow*.
 
 ---
 
@@ -167,12 +165,3 @@ For inquiries regarding submission procedures, technical issues, or webinar sche
 - **Shalini Vihansa** *(Event Manager / Project Chairman)*: `+94 75 610 8277`
 - **Navida Jayaweera** *(Secretary / Chapter Chairman)*: `+94 77 635 5059`
 - **Official Email:** `sedsjuniors@gmail.com`
-
----
-
-## 7. Open Items to Reconcile Before Publication
-
-The following points differ between the high-level competition structure notes and the earlier draft rules and should be confirmed by the Organizing Committee:
-1. **Single-Category vs. Multi-Category Rule:** Confirm whether *"1 competitor can participate in only 1 category"* applies only to choosing between **Young vs. Open** (or a single Open category), or if Open competitors may submit up to **3 entries per category across all 4 categories (12 total)**. Also clarify whether a Young competitor entering the Open Competition may submit to both divisions or only one.
-2. **Entry Limit Consistency:** Align the draft rules text (*"maximum of two (02) entries per category"*) with the updated limits (**5 entries** in Young Competition; **3 entries per category / 12 max** in Open Competition).
-3. **Mobile Astrophotography Placement:** Confirm whether **Mobile Astrophotography** is exclusively a special award (*Best Mobile Photograph*) with **People and Space** as the 4th judged category, or a standalone submission category.

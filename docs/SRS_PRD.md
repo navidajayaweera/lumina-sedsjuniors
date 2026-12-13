@@ -217,10 +217,9 @@ All business rules below **must** be enforced on both the client (React Hook For
 - **Description:** Dedicated pages separating competition governance (`/rules`) from Organizing Committee details and community outreach (`/team`).
 - **Requirements:**
   - **Rules & Regulations (`/rules`):**
-    - Eligibility, Single-Division Lock, Jan 1–Dec 28 Capture Window, Entry Caps, and Mandatory RAW/EXIF verification specs.
-    - Interactive visual breakdown of the **100-Point Judging Rubric** (`30` Technical Quality, `25` Processing Skill, `25` Composition & Aesthetics, `20` Difficulty & Execution).
-    - Side-by-side **Permissible vs. Prohibited Processing** matrix (Green vs. Crimson indicators).
-    - Copyright & Intellectual Property summary, Public Voting Anti-Bot Policy, and Code of Conduct.
+    - Permanently visible **Competition Overview**, **Special Awards**, **General Guidelines**, **Technical Specifications and Submission Requirements** (Full HD min `1920 × 1080`, max `4 MB`, `.jpg`/`.jpeg` in `sRGB`, required metadata, and Google Drive raw verification proof), and **Judging Criteria**.
+    - Interactive two-pill switcher inside **Competition Tracks** (`Young Competition (Under 18)` and `Open Competition`) displaying each track's eligibility, entry limits, categories, and awards.
+    - Official 2026 capture window (`Jan 1 – Dec 31, 2026`), portal window (`Dec 14 – Dec 31, 2026, 11:59 PM SLST`), copyright retention, and anti-AI/authenticity policies.
   - **Team & Contact (`/team`):**
     - **Organizing Committee (OC) Profile Cards:**
       - **Shalini Vihansa** — Event Manager / Project Chairman (`+94 75 610 8277`)
