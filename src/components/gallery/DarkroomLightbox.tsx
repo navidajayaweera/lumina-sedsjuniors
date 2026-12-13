@@ -205,7 +205,7 @@ export function DarkroomLightbox({
                 <div>
                   <dt className="text-[#8FA8C8]">Exposure</dt>
                   <dd className="mt-0.5 font-mono tabular-nums text-slate-200">
-                    {entry.shutterExposure}
+                    {entry.totalIntegrationTime || entry.shutterExposure}
                   </dd>
                 </div>
                 <div>
@@ -214,6 +214,28 @@ export function DarkroomLightbox({
                     {entry.iso} · {entry.apertureF}
                   </dd>
                 </div>
+                {entry.skyConditions && (
+                  <div className="col-span-2">
+                    <dt className="text-[#8FA8C8]">Sky Conditions</dt>
+                    <dd className="mt-0.5 text-slate-300">
+                      {entry.skyConditions}
+                    </dd>
+                  </div>
+                )}
+                {entry.isStacked && (
+                  <div className="col-span-2">
+                    <dt className="text-[#8FA8C8]">Stacking Subframes</dt>
+                    <dd className="mt-0.5 font-mono text-[11px] text-blue-200">
+                      Lights: {entry.lightsCount || "0"} · Darks:{" "}
+                      {entry.darksCount || "0"} · Biases:{" "}
+                      {entry.biasesCount || "0"} · Flats:{" "}
+                      {entry.flatsCount || "0"}
+                      {entry.darkFlatsCount
+                        ? ` · Dark Flats: ${entry.darkFlatsCount}`
+                        : ""}
+                    </dd>
+                  </div>
+                )}
                 <div className="col-span-2">
                   <dt className="text-[#8FA8C8]">Software</dt>
                   <dd className="mt-0.5 text-slate-300">

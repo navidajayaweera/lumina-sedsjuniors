@@ -1,4 +1,4 @@
--- Lumina '26 Core Schema
+-- Lumina '26 Core Schema (Aligned with Official Rules & Regulations)
 -- Authoritative Timezone: Asia/Colombo (UTC+05:30)
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
@@ -62,10 +62,10 @@ CREATE TABLE IF NOT EXISTS public.user_roles (
 CREATE TABLE IF NOT EXISTS public.competition_settings (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   phase_override TEXT,
-  submissions_open_at TIMESTAMPTZ NOT NULL DEFAULT '2026-12-02T00:00:00+05:30',
-  submissions_close_at TIMESTAMPTZ NOT NULL DEFAULT '2026-12-28T23:59:59+05:30',
-  voting_close_at TIMESTAMPTZ NOT NULL DEFAULT '2027-01-01T23:59:59+05:30',
-  results_publish_at TIMESTAMPTZ NOT NULL DEFAULT '2027-01-08T18:00:00+05:30',
+  submissions_open_at TIMESTAMPTZ NOT NULL DEFAULT '2026-12-14T00:00:00+05:30',
+  submissions_close_at TIMESTAMPTZ NOT NULL DEFAULT '2026-12-31T23:59:59+05:30',
+  voting_close_at TIMESTAMPTZ NOT NULL DEFAULT '2027-01-08T23:59:59+05:30',
+  results_publish_at TIMESTAMPTZ NOT NULL DEFAULT '2027-01-18T18:00:00+05:30',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -93,21 +93,35 @@ CREATE TABLE IF NOT EXISTS public.submissions (
   subject_tag TEXT,
   title TEXT NOT NULL,
   description TEXT,
-  capture_date DATE NOT NULL CHECK (capture_date >= '2026-01-01' AND capture_date <= '2026-12-28'),
+  capture_date DATE NOT NULL CHECK (capture_date >= '2026-01-01' AND capture_date <= '2026-12-31'),
+  capture_dates_extra TEXT,
   capture_location TEXT NOT NULL,
+  sky_conditions TEXT NOT NULL DEFAULT '',
   district TEXT NOT NULL,
+  most_popular_opt_in BOOLEAN NOT NULL DEFAULT false,
   is_mobile_capture BOOLEAN NOT NULL DEFAULT false,
   astroprocessor_opt_in BOOLEAN NOT NULL DEFAULT false,
   camera_model TEXT NOT NULL,
   optics_model TEXT NOT NULL,
   focal_length_mm TEXT,
   mount_tracker TEXT,
+  guide_scope TEXT,
+  guide_camera TEXT,
+  mobile_specs TEXT,
   iso TEXT,
   shutter_exposure TEXT NOT NULL,
+  total_integration_time TEXT,
   aperture_f TEXT,
   total_integration_sec INTEGER,
+  is_stacked BOOLEAN NOT NULL DEFAULT false,
+  lights_count TEXT,
+  darks_count TEXT,
+  biases_count TEXT,
+  flats_count TEXT,
+  dark_flats_count TEXT,
   processing_software TEXT NOT NULL,
   processing_notes TEXT,
+  raw_drive_url TEXT,
   ethics_original_ack BOOLEAN NOT NULL CHECK (ethics_original_ack = true),
   ethics_no_ai_ack BOOLEAN NOT NULL CHECK (ethics_no_ai_ack = true),
   ethics_license_ack BOOLEAN NOT NULL CHECK (ethics_license_ack = true),
@@ -121,7 +135,7 @@ CREATE INDEX IF NOT EXISTS idx_submissions_competitor ON public.submissions(comp
 CREATE INDEX IF NOT EXISTS idx_submissions_status ON public.submissions(status);
 CREATE INDEX IF NOT EXISTS idx_submissions_track_cat ON public.submissions(track, category);
 
--- Submission files (processed public vs private RAW/master)
+-- Submission files (processed JPEG exhibition image; optional legacy private RAW/master)
 CREATE TABLE IF NOT EXISTS public.submission_files (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   submission_id UUID NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
@@ -137,17 +151,18 @@ CREATE TABLE IF NOT EXISTS public.submission_files (
   UNIQUE (submission_id, file_kind)
 );
 
--- 100-Point Rubric Marks
+-- 100-Point Rubric Marks (5 Official Evaluation Areas)
 CREATE TABLE IF NOT EXISTS public.judge_scores (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   submission_id UUID NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
   judge_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  technical_quality INTEGER NOT NULL CHECK (technical_quality BETWEEN 0 AND 30),
+  technical_quality INTEGER NOT NULL CHECK (technical_quality BETWEEN 0 AND 25),
   processing_skill INTEGER NOT NULL CHECK (processing_skill BETWEEN 0 AND 25),
-  composition_aesthetics INTEGER NOT NULL CHECK (composition_aesthetics BETWEEN 0 AND 25),
-  difficulty_execution INTEGER NOT NULL CHECK (difficulty_execution BETWEEN 0 AND 20),
+  composition_aesthetics INTEGER NOT NULL CHECK (composition_aesthetics BETWEEN 0 AND 20),
+  scientific_value INTEGER NOT NULL DEFAULT 0 CHECK (scientific_value BETWEEN 0 AND 15),
+  workflow_authenticity INTEGER NOT NULL DEFAULT 0 CHECK (workflow_authenticity BETWEEN 0 AND 15),
   total_score INTEGER GENERATED ALWAYS AS (
-    technical_quality + processing_skill + composition_aesthetics + difficulty_execution
+    technical_quality + processing_skill + composition_aesthetics + scientific_value + workflow_authenticity
   ) STORED,
   comments TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -227,7 +242,7 @@ CREATE TABLE IF NOT EXISTS public.audit_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Trigger: Auto-generate entry_code, enforce single-division lock, Young <=18 eligibility, and entry quotas
+-- Trigger: Auto-generate entry_code, enforce single-division lock, Young <=18 (as of Dec 31, 2026), and entry quotas
 CREATE OR REPLACE FUNCTION public.enforce_submission_rules()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -264,12 +279,12 @@ BEGIN
     RAISE EXCEPTION 'Competitor profile must exist before creating a submission.';
   END IF;
 
-  IF NEW.track = 'YOUNG' AND v_dob < DATE '2007-12-29' THEN
-    RAISE EXCEPTION 'Competitor exceeds the Young Competition age limit (18 & below on Dec 28, 2026).';
+  IF NEW.track = 'YOUNG' AND v_dob < DATE '2008-01-01' THEN
+    RAISE EXCEPTION 'Competitor exceeds the Young Competition age limit (18 & below as of Dec 31, 2026).';
   END IF;
 
   IF v_locked IS NOT NULL AND v_locked <> NEW.track THEN
-    RAISE EXCEPTION 'Competitor is already locked to the % division.', v_locked;
+    RAISE EXCEPTION 'Competitor is already locked to the % track.', v_locked;
   END IF;
 
   IF NEW.track = 'YOUNG' THEN
@@ -295,6 +310,9 @@ BEGIN
       RAISE EXCEPTION 'Open Competition category limit reached (maximum 3 entries per category).';
     END IF;
   END IF;
+
+  -- All new submissions start as PENDING_VERIFICATION so nothing enters the gallery without admin approval
+  NEW.status := 'PENDING_VERIFICATION';
 
   IF NEW.entry_code IS NULL OR btrim(NEW.entry_code) = '' THEN
     v_seq := nextval('public.submission_code_seq');
@@ -324,3 +342,114 @@ CREATE TRIGGER trg_enforce_submission_rules
   BEFORE INSERT ON public.submissions
   FOR EACH ROW
   EXECUTE FUNCTION public.enforce_submission_rules();
+
+-- Trigger: Enforce competitor edit/withdrawal rules & anti-abuse re-verification
+CREATE OR REPLACE FUNCTION public.enforce_submission_update()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_is_admin BOOLEAN;
+  v_phase_override TEXT;
+  v_open_at TIMESTAMPTZ;
+  v_close_at TIMESTAMPTZ;
+  v_count INTEGER;
+BEGIN
+  -- Service role (auth.uid() IS NULL) or admins can moderate/update freely
+  IF auth.uid() IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.user_roles WHERE user_id = auth.uid() AND role = 'admin'
+  ) INTO v_is_admin;
+
+  IF v_is_admin THEN
+    RETURN NEW;
+  END IF;
+
+  -- Competitors can only edit/withdraw while the submission window is open
+  SELECT phase_override, submissions_open_at, submissions_close_at
+  INTO v_phase_override, v_open_at, v_close_at
+  FROM public.competition_settings WHERE id = 1;
+
+  IF v_phase_override IS DISTINCT FROM 'SUBMISSIONS_OPEN'
+     AND v_phase_override IS DISTINCT FROM 'CLOSING_SOON'
+     AND (now() < v_open_at OR now() > v_close_at) THEN
+    RAISE EXCEPTION 'Submissions are locked after the portal closes.';
+  END IF;
+
+  -- Prevent tampering with immutable identity fields
+  NEW.competitor_id := OLD.competitor_id;
+  NEW.entry_code := OLD.entry_code;
+  NEW.track := OLD.track;
+  NEW.moderation_note := OLD.moderation_note;
+
+  -- Competitor withdrawal
+  IF NEW.status = 'WITHDRAWN' THEN
+    RETURN NEW;
+  END IF;
+
+  -- Competitor edit: force status back to PENDING_VERIFICATION so edited entries must be re-approved before gallery display
+  NEW.status := 'PENDING_VERIFICATION';
+  NEW.moderation_note := NULL;
+
+  -- Re-check Open category cap if category changed
+  IF NEW.track = 'OPEN' AND NEW.category IS DISTINCT FROM OLD.category THEN
+    IF NEW.category = 'YOUNG_GENERAL' THEN
+      RAISE EXCEPTION 'Open Competition entries must select an official Open category.';
+    END IF;
+
+    SELECT COUNT(*) INTO v_count
+    FROM public.submissions
+    WHERE competitor_id = NEW.competitor_id
+      AND category = NEW.category
+      AND status <> 'WITHDRAWN'
+      AND id <> OLD.id;
+
+    IF v_count >= 3 THEN
+      RAISE EXCEPTION 'Open Competition category limit reached (maximum 3 entries per category).';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_enforce_submission_update ON public.submissions;
+CREATE TRIGGER trg_enforce_submission_update
+  BEFORE UPDATE ON public.submissions
+  FOR EACH ROW
+  EXECUTE FUNCTION public.enforce_submission_update();
+
+-- Trigger: Unlock competitor track if all submissions are withdrawn (0 active entries remaining)
+CREATE OR REPLACE FUNCTION public.sync_competitor_track_lock()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_active_count INTEGER;
+BEGIN
+  IF NEW.status = 'WITHDRAWN' AND OLD.status <> 'WITHDRAWN' THEN
+    SELECT COUNT(*) INTO v_active_count
+    FROM public.submissions
+    WHERE competitor_id = NEW.competitor_id AND status <> 'WITHDRAWN';
+
+    IF v_active_count = 0 THEN
+      UPDATE public.competitors
+      SET locked_track = NULL, updated_at = now()
+      WHERE id = NEW.competitor_id;
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_sync_competitor_track_lock ON public.submissions;
+CREATE TRIGGER trg_sync_competitor_track_lock
+  AFTER UPDATE ON public.submissions
+  FOR EACH ROW
+  EXECUTE FUNCTION public.sync_competitor_track_lock();

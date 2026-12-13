@@ -4,14 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  FolderCheck,
-  LogIn,
-  LogOut,
-  Menu,
-  ShieldCheck,
-  X,
-} from "lucide-react";
+import { FolderCheck, LogIn, LogOut, Menu, X } from "lucide-react";
 import { useLumina } from "@/lib/data/store";
 import {
   INDICATOR_TRANSITION,
@@ -28,11 +21,10 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const pathname = usePathname();
-  const { user, userRole, setDrawerOpen, mySubmissions, signOut } = useLumina();
+  const { user, mySubmissions, signOut } = useLumina();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const myCount = mySubmissions.filter((s) => s.status !== "WITHDRAWN").length;
-  const isStaff = userRole === "admin" || userRole === "judge";
 
   useEffect(() => {
     setMobileOpen(false);
@@ -89,29 +81,22 @@ export function Navbar() {
         <div className="hidden items-center gap-2 lg:flex xl:gap-2.5 xl:justify-self-end">
           {user ? (
             <>
-              {isStaff && (
-                <Link
-                  href="/admin"
-                  className="glass-capsule inline-flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-medium text-blue-200 transition-all duration-300 hover:border-blue-300/45 hover:text-white"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>Committee</span>
-                </Link>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                className="glass-capsule inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-slate-200 transition-all duration-300 hover:border-blue-300/35 hover:text-white"
+              <Link
+                href="/submissions"
+                className={`glass-capsule inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-all duration-300 ${
+                  pathname.startsWith("/submissions")
+                    ? "border-blue-300/50 text-white"
+                    : "text-slate-200 hover:border-blue-300/35 hover:text-white"
+                }`}
               >
                 <FolderCheck className="h-4 w-4 text-blue-300" />
-                <span>My Entries</span>
+                <span>My Submissions</span>
                 {myCount > 0 && (
                   <span className="font-mono text-xs tabular-nums text-blue-300">
                     {myCount}
                   </span>
                 )}
-              </button>
+              </Link>
 
               <Link
                 href="/submit"
@@ -201,31 +186,19 @@ export function Navbar() {
                   </Link>
                 );
               })}
-              {isStaff && (
-                <Link
-                  href="/admin"
-                  onClick={() => setMobileOpen(false)}
-                  className="block rounded-2xl px-4 py-3 text-sm font-medium text-blue-200 hover:bg-white/5"
-                >
-                  Committee Portal
-                </Link>
-              )}
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-2.5 border-t border-blue-200/10 pt-3">
               {user ? (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileOpen(false);
-                      setDrawerOpen(true);
-                    }}
+                  <Link
+                    href="/submissions"
+                    onClick={() => setMobileOpen(false)}
                     className="glass-subtle flex items-center justify-center gap-2 rounded-full py-2.5 text-xs font-medium text-slate-200"
                   >
                     <FolderCheck className="h-3.5 w-3.5 text-blue-300" />
-                    My Entries ({myCount})
-                  </button>
+                    My Submissions ({myCount})
+                  </Link>
                   <button
                     type="button"
                     onClick={() => {

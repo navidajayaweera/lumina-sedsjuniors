@@ -77,15 +77,16 @@ CREATE POLICY "Competitor insert own submission" ON public.submissions
   FOR INSERT WITH CHECK (competitor_id = auth.uid());
 
 DROP POLICY IF EXISTS "Competitor withdraw own before close" ON public.submissions;
-CREATE POLICY "Competitor withdraw own before close" ON public.submissions
+DROP POLICY IF EXISTS "Competitor edit or withdraw own before close" ON public.submissions;
+CREATE POLICY "Competitor edit or withdraw own before close" ON public.submissions
   FOR UPDATE
   USING (competitor_id = auth.uid() OR public.has_role('admin'))
   WITH CHECK (
     public.has_role('admin')
-    OR (competitor_id = auth.uid() AND status = 'WITHDRAWN')
+    OR (competitor_id = auth.uid() AND status IN ('PENDING_VERIFICATION', 'WITHDRAWN'))
   );
 
--- Submission files (RAW strictly private)
+-- Submission files (RAW strictly private; competitors can insert/update their own processed image)
 DROP POLICY IF EXISTS "Read public processed or own or staff" ON public.submission_files;
 CREATE POLICY "Read public processed or own or staff" ON public.submission_files
   FOR SELECT USING (
@@ -101,6 +102,15 @@ DROP POLICY IF EXISTS "Insert own submission files" ON public.submission_files;
 CREATE POLICY "Insert own submission files" ON public.submission_files
   FOR INSERT WITH CHECK (
     EXISTS (
+      SELECT 1 FROM public.submissions s WHERE s.id = submission_id AND s.competitor_id = auth.uid()
+    )
+  );
+
+DROP POLICY IF EXISTS "Update own submission files" ON public.submission_files;
+CREATE POLICY "Update own submission files" ON public.submission_files
+  FOR UPDATE USING (
+    public.has_role('admin')
+    OR EXISTS (
       SELECT 1 FROM public.submissions s WHERE s.id = submission_id AND s.competitor_id = auth.uid()
     )
   );
@@ -141,8 +151,9 @@ DROP POLICY IF EXISTS "Staff write audit logs" ON public.audit_logs;
 CREATE POLICY "Staff write audit logs" ON public.audit_logs
   FOR INSERT WITH CHECK (public.has_role('admin') OR public.has_role('judge'));
 
--- Safe Public Gallery View (Exposes NO email, phone, DOB, or private RAW paths)
-CREATE OR REPLACE VIEW public.public_gallery_entries AS
+-- Safe Public Gallery View (Exposes NO email, phone, DOB, raw_drive_url, or private RAW paths)
+DROP VIEW IF EXISTS public.public_gallery_entries;
+CREATE VIEW public.public_gallery_entries AS
 SELECT
   s.id,
   s.entry_code,
@@ -152,18 +163,31 @@ SELECT
   s.title,
   s.description,
   s.capture_date,
+  s.capture_dates_extra,
   s.capture_location,
+  s.sky_conditions,
   s.district,
+  s.most_popular_opt_in,
   s.is_mobile_capture,
   s.astroprocessor_opt_in,
   s.camera_model,
   s.optics_model,
   s.focal_length_mm,
   s.mount_tracker,
+  s.guide_scope,
+  s.guide_camera,
+  s.mobile_specs,
   s.iso,
   s.shutter_exposure,
+  s.total_integration_time,
   s.aperture_f,
   s.total_integration_sec,
+  s.is_stacked,
+  s.lights_count,
+  s.darks_count,
+  s.biases_count,
+  s.flats_count,
+  s.dark_flats_count,
   s.processing_software,
   s.processing_notes,
   s.status,
@@ -171,6 +195,9 @@ SELECT
   c.full_name AS photographer_name,
   c.affiliation AS photographer_affiliation,
   sf.storage_path AS processed_image_path,
+  sf.width_px AS image_width,
+  sf.height_px AS image_height,
+  sf.file_size_bytes AS image_file_size,
   aw.award_title AS award_label,
   aw.placement AS award_placement,
   (SELECT COUNT(*)::INTEGER FROM public.public_votes pv WHERE pv.submission_id = s.id) AS vote_count

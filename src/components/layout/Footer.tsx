@@ -1,5 +1,3 @@
-"use client";
-
 import React from "react";
 import Link from "next/link";
 import { ArrowRight, Mail } from "lucide-react";
@@ -8,7 +6,6 @@ import {
   ORGANIZING_COMMITTEE,
   SOCIAL_LINKS,
 } from "@/lib/competition/constants";
-import { useLumina } from "@/lib/data/store";
 
 function SocialIcon({ id }: { id: (typeof SOCIAL_LINKS)[number]["id"] }) {
   switch (id) {
@@ -50,8 +47,6 @@ function SocialIcon({ id }: { id: (typeof SOCIAL_LINKS)[number]["id"] }) {
 }
 
 export function Footer() {
-  const { setDrawerOpen } = useLumina();
-
   return (
     <footer className="relative mt-14 overflow-hidden bg-[#020817] sm:mt-20">
       {/* Seamless Full-Width Ambient Cobalt Horizon Glow */}
@@ -201,13 +196,12 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(true)}
+                <Link
+                  href="/submissions"
                   className="transition-colors hover:text-white"
                 >
-                  My Entries
-                </button>
+                  My Submissions
+                </Link>
               </li>
               <li>
                 <Link
@@ -227,10 +221,10 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/admin"
+                  href="/rules#judging-criteria"
                   className="transition-colors hover:text-white"
                 >
-                  Committee Portal
+                  Judging Criteria
                 </Link>
               </li>
             </ul>

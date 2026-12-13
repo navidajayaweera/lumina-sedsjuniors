@@ -21,13 +21,14 @@ export interface PhaseInfo {
 }
 
 const DATES = {
-  submissionsOpen: "2026-12-02T00:00:00+05:30",
-  closingSoonStart: "2026-12-24T00:00:00+05:30",
-  submissionsClose: "2026-12-28T23:59:59+05:30",
-  votingClose: "2027-01-01T23:59:59+05:30",
-  judgingClose: "2027-01-04T23:59:59+05:30",
-  resultsPublish: "2027-01-08T18:00:00+05:30",
-  ceremonyEnd: "2027-01-09T23:59:59+05:30",
+  submissionsOpen: "2026-12-14T00:00:00+05:30",
+  closingSoonStart: "2026-12-27T00:00:00+05:30",
+  submissionsClose: "2026-12-31T23:59:59+05:30",
+  votingOpen: "2027-01-04T00:00:00+05:30",
+  votingClose: "2027-01-08T23:59:59+05:30",
+  judgingClose: "2027-01-14T23:59:59+05:30",
+  resultsPublish: "2027-01-18T18:00:00+05:30",
+  ceremonyEnd: "2027-01-21T23:59:59+05:30",
 } as const;
 
 export function getCompetitionPhase(
@@ -41,7 +42,7 @@ export function getCompetitionPhase(
     case "PRE_LAUNCH":
       return {
         phase,
-        headline: "Submissions open December 2, 2026",
+        headline: "Submissions open December 14, 2026",
         countdownTargetIso: DATES.submissionsOpen,
         countdownLabel: "Opens in",
         ctaLabel: "Read Rules",
@@ -54,7 +55,7 @@ export function getCompetitionPhase(
     case "SUBMISSIONS_OPEN":
       return {
         phase,
-        headline: "Submissions open until December 28, 2026",
+        headline: "Submissions open until December 31, 2026 (11:59 PM SLST)",
         countdownTargetIso: DATES.submissionsClose,
         countdownLabel: "Closes in",
         ctaLabel: "Submit Entry",
@@ -67,7 +68,7 @@ export function getCompetitionPhase(
     case "CLOSING_SOON":
       return {
         phase,
-        headline: "Final submission window closes December 28",
+        headline: "Final submission window closes December 31 at 11:59 PM SLST",
         countdownTargetIso: DATES.submissionsClose,
         countdownLabel: "Closing in",
         ctaLabel: "Submit Now",
@@ -80,10 +81,10 @@ export function getCompetitionPhase(
     case "VOTING_AND_JUDGING":
       return {
         phase,
-        headline: "Public Choice voting open until January 1, 2027",
+        headline: "Most Popular public voting open January 4 – 8, 2027",
         countdownTargetIso: DATES.votingClose,
         countdownLabel: "Voting closes",
-        ctaLabel: "Vote in Gallery",
+        ctaLabel: "Explore Gallery",
         ctaHref: "/gallery",
         isUrgent: false,
         submissionsAccepting: false,
@@ -93,7 +94,7 @@ export function getCompetitionPhase(
     case "RESULTS_AWAITING":
       return {
         phase,
-        headline: "Expert panel evaluation complete — Winners announced Jan 8, 2027",
+        headline: "Judging underway — Official results released January 3rd Week, 2027",
         countdownTargetIso: DATES.resultsPublish,
         countdownLabel: "Results in",
         ctaLabel: "View Finalists",

@@ -19,8 +19,8 @@ export const OFFICIAL_EMAIL = "sedsjuniors@gmail.com";
 
 export const CAPTURE_WINDOW = {
   start: "2026-01-01",
-  end: "2026-12-28",
-  youngDobCutoff: "2007-12-29", // Age <= 18 on December 28, 2026
+  end: "2026-12-31",
+  youngDobCutoff: "2008-01-01", // Age <= 18 as of December 31, 2026
 } as const;
 
 export const ENTRY_LIMITS = {
@@ -29,7 +29,7 @@ export const ENTRY_LIMITS = {
   OPEN_MAX_TOTAL: 12,
 } as const;
 
-export const ALLOWED_PROCESSED_EXTENSIONS = [".jpg", ".jpeg", ".png"];
+export const ALLOWED_PROCESSED_EXTENSIONS = [".jpg", ".jpeg"];
 export const ALLOWED_RAW_EXTENSIONS = [
   ".cr2",
   ".cr3",
@@ -54,8 +54,10 @@ export const ALLOWED_MASTER_EXTENSIONS = [
   ".png",
 ];
 
-export const MAX_PROCESSED_BYTES = 25 * 1024 * 1024; // 25 MB
-export const MAX_RAW_BYTES = 50 * 1024 * 1024; // 50 MB (Supabase Storage limit)
+export const MAX_PROCESSED_BYTES = 4 * 1024 * 1024; // 4 MB per Official Rules
+export const MIN_IMAGE_LONG_EDGE = 1920; // Full HD 1920 x 1080 minimum
+export const MIN_IMAGE_SHORT_EDGE = 1080;
+export const MAX_RAW_BYTES = 50 * 1024 * 1024; // 50 MB (legacy private RAW bucket limit)
 export const MAX_MASTER_BYTES = 50 * 1024 * 1024; // 50 MB
 
 export const OPEN_CATEGORIES: {
@@ -131,31 +133,38 @@ export const SPECIAL_OPEN_AWARDS = [
 export const JUDGING_RUBRIC = [
   {
     key: "technical_quality",
-    title: "Technical Quality",
-    maxPoints: 30,
+    title: "Technical Execution",
+    maxPoints: 25,
     focus:
-      "Focus accuracy, signal-to-noise ratio, star trailing control, and tracking precision.",
+      "Focus accuracy, tracking precision, exposure balance, noise control, calibration quality, and effective utilization of equipment.",
   },
   {
     key: "processing_skill",
-    title: "Processing Skill",
+    title: "Image Processing Quality",
     maxPoints: 25,
     focus:
-      "Natural color balance, detail retrieval, and lack of processing artifacts/halos.",
+      "Natural color calibration, dynamic range management, detail preservation without over-sharpening or artifacts, and authentic processing standards.",
   },
   {
     key: "composition_aesthetics",
-    title: "Composition & Aesthetics",
-    maxPoints: 25,
-    focus:
-      "Framing, foreground alignment (for nightscapes), visual impact, and creativity.",
-  },
-  {
-    key: "difficulty_execution",
-    title: "Difficulty & Execution",
+    title: "Composition & Visual Impact",
     maxPoints: 20,
     focus:
-      "Target challenge, equipment constraints, acquisition conditions, and detail depth.",
+      "Framing, balance between celestial and terrestrial elements, aesthetic appeal, and overall visual storytelling.",
+  },
+  {
+    key: "scientific_value",
+    title: "Scientific & Astronomical Value",
+    maxPoints: 15,
+    focus:
+      "Rarity, timing, or astronomical significance of the captured target or phenomenon, and accuracy of the accompanying description.",
+  },
+  {
+    key: "workflow_authenticity",
+    title: "Workflow Transparency & Authenticity",
+    maxPoints: 15,
+    focus:
+      "Completeness of submitted acquisition metadata, clarity of processing documentation, and verification against raw capture files.",
   },
 ] as const;
 

@@ -1,5 +1,8 @@
-﻿-- === supabase\migrations\0001_core_schema.sql ===
--- Lumina '26 Core Schema
+﻿-- Lumina '26 Complete Idempotent Supabase Setup Script
+-- Safe to run on both fresh databases and existing Lumina '26 databases
+
+-- === supabase\migrations\0001_core_schema.sql ===
+-- Lumina '26 Core Schema (Aligned with Official Rules & Regulations)
 -- Authoritative Timezone: Asia/Colombo (UTC+05:30)
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
@@ -63,10 +66,10 @@ CREATE TABLE IF NOT EXISTS public.user_roles (
 CREATE TABLE IF NOT EXISTS public.competition_settings (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   phase_override TEXT,
-  submissions_open_at TIMESTAMPTZ NOT NULL DEFAULT '2026-12-02T00:00:00+05:30',
-  submissions_close_at TIMESTAMPTZ NOT NULL DEFAULT '2026-12-28T23:59:59+05:30',
-  voting_close_at TIMESTAMPTZ NOT NULL DEFAULT '2027-01-01T23:59:59+05:30',
-  results_publish_at TIMESTAMPTZ NOT NULL DEFAULT '2027-01-08T18:00:00+05:30',
+  submissions_open_at TIMESTAMPTZ NOT NULL DEFAULT '2026-12-14T00:00:00+05:30',
+  submissions_close_at TIMESTAMPTZ NOT NULL DEFAULT '2026-12-31T23:59:59+05:30',
+  voting_close_at TIMESTAMPTZ NOT NULL DEFAULT '2027-01-08T23:59:59+05:30',
+  results_publish_at TIMESTAMPTZ NOT NULL DEFAULT '2027-01-18T18:00:00+05:30',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -94,21 +97,35 @@ CREATE TABLE IF NOT EXISTS public.submissions (
   subject_tag TEXT,
   title TEXT NOT NULL,
   description TEXT,
-  capture_date DATE NOT NULL CHECK (capture_date >= '2026-01-01' AND capture_date <= '2026-12-28'),
+  capture_date DATE NOT NULL CHECK (capture_date >= '2026-01-01' AND capture_date <= '2026-12-31'),
+  capture_dates_extra TEXT,
   capture_location TEXT NOT NULL,
+  sky_conditions TEXT NOT NULL DEFAULT '',
   district TEXT NOT NULL,
+  most_popular_opt_in BOOLEAN NOT NULL DEFAULT false,
   is_mobile_capture BOOLEAN NOT NULL DEFAULT false,
   astroprocessor_opt_in BOOLEAN NOT NULL DEFAULT false,
   camera_model TEXT NOT NULL,
   optics_model TEXT NOT NULL,
   focal_length_mm TEXT,
   mount_tracker TEXT,
+  guide_scope TEXT,
+  guide_camera TEXT,
+  mobile_specs TEXT,
   iso TEXT,
   shutter_exposure TEXT NOT NULL,
+  total_integration_time TEXT,
   aperture_f TEXT,
   total_integration_sec INTEGER,
+  is_stacked BOOLEAN NOT NULL DEFAULT false,
+  lights_count TEXT,
+  darks_count TEXT,
+  biases_count TEXT,
+  flats_count TEXT,
+  dark_flats_count TEXT,
   processing_software TEXT NOT NULL,
   processing_notes TEXT,
+  raw_drive_url TEXT,
   ethics_original_ack BOOLEAN NOT NULL CHECK (ethics_original_ack = true),
   ethics_no_ai_ack BOOLEAN NOT NULL CHECK (ethics_no_ai_ack = true),
   ethics_license_ack BOOLEAN NOT NULL CHECK (ethics_license_ack = true),
@@ -122,7 +139,7 @@ CREATE INDEX IF NOT EXISTS idx_submissions_competitor ON public.submissions(comp
 CREATE INDEX IF NOT EXISTS idx_submissions_status ON public.submissions(status);
 CREATE INDEX IF NOT EXISTS idx_submissions_track_cat ON public.submissions(track, category);
 
--- Submission files (processed public vs private RAW/master)
+-- Submission files (processed JPEG exhibition image; optional legacy private RAW/master)
 CREATE TABLE IF NOT EXISTS public.submission_files (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   submission_id UUID NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
@@ -138,17 +155,18 @@ CREATE TABLE IF NOT EXISTS public.submission_files (
   UNIQUE (submission_id, file_kind)
 );
 
--- 100-Point Rubric Marks
+-- 100-Point Rubric Marks (5 Official Evaluation Areas)
 CREATE TABLE IF NOT EXISTS public.judge_scores (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   submission_id UUID NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
   judge_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  technical_quality INTEGER NOT NULL CHECK (technical_quality BETWEEN 0 AND 30),
+  technical_quality INTEGER NOT NULL CHECK (technical_quality BETWEEN 0 AND 25),
   processing_skill INTEGER NOT NULL CHECK (processing_skill BETWEEN 0 AND 25),
-  composition_aesthetics INTEGER NOT NULL CHECK (composition_aesthetics BETWEEN 0 AND 25),
-  difficulty_execution INTEGER NOT NULL CHECK (difficulty_execution BETWEEN 0 AND 20),
+  composition_aesthetics INTEGER NOT NULL CHECK (composition_aesthetics BETWEEN 0 AND 20),
+  scientific_value INTEGER NOT NULL DEFAULT 0 CHECK (scientific_value BETWEEN 0 AND 15),
+  workflow_authenticity INTEGER NOT NULL DEFAULT 0 CHECK (workflow_authenticity BETWEEN 0 AND 15),
   total_score INTEGER GENERATED ALWAYS AS (
-    technical_quality + processing_skill + composition_aesthetics + difficulty_execution
+    technical_quality + processing_skill + composition_aesthetics + scientific_value + workflow_authenticity
   ) STORED,
   comments TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -228,7 +246,7 @@ CREATE TABLE IF NOT EXISTS public.audit_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Trigger: Auto-generate entry_code, enforce single-division lock, Young <=18 eligibility, and entry quotas
+-- Trigger: Auto-generate entry_code, enforce single-division lock, Young <=18 (as of Dec 31, 2026), and entry quotas
 CREATE OR REPLACE FUNCTION public.enforce_submission_rules()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -265,12 +283,12 @@ BEGIN
     RAISE EXCEPTION 'Competitor profile must exist before creating a submission.';
   END IF;
 
-  IF NEW.track = 'YOUNG' AND v_dob < DATE '2007-12-29' THEN
-    RAISE EXCEPTION 'Competitor exceeds the Young Competition age limit (18 & below on Dec 28, 2026).';
+  IF NEW.track = 'YOUNG' AND v_dob < DATE '2008-01-01' THEN
+    RAISE EXCEPTION 'Competitor exceeds the Young Competition age limit (18 & below as of Dec 31, 2026).';
   END IF;
 
   IF v_locked IS NOT NULL AND v_locked <> NEW.track THEN
-    RAISE EXCEPTION 'Competitor is already locked to the % division.', v_locked;
+    RAISE EXCEPTION 'Competitor is already locked to the % track.', v_locked;
   END IF;
 
   IF NEW.track = 'YOUNG' THEN
@@ -296,6 +314,9 @@ BEGIN
       RAISE EXCEPTION 'Open Competition category limit reached (maximum 3 entries per category).';
     END IF;
   END IF;
+
+  -- All new submissions start as PENDING_VERIFICATION so nothing enters the gallery without admin approval
+  NEW.status := 'PENDING_VERIFICATION';
 
   IF NEW.entry_code IS NULL OR btrim(NEW.entry_code) = '' THEN
     v_seq := nextval('public.submission_code_seq');
@@ -325,6 +346,192 @@ CREATE TRIGGER trg_enforce_submission_rules
   BEFORE INSERT ON public.submissions
   FOR EACH ROW
   EXECUTE FUNCTION public.enforce_submission_rules();
+
+-- Trigger: Enforce competitor edit/withdrawal rules & anti-abuse re-verification
+CREATE OR REPLACE FUNCTION public.enforce_submission_update()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_is_admin BOOLEAN;
+  v_phase_override TEXT;
+  v_open_at TIMESTAMPTZ;
+  v_close_at TIMESTAMPTZ;
+  v_count INTEGER;
+BEGIN
+  -- Service role (auth.uid() IS NULL) or admins can moderate/update freely
+  IF auth.uid() IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.user_roles WHERE user_id = auth.uid() AND role = 'admin'
+  ) INTO v_is_admin;
+
+  IF v_is_admin THEN
+    RETURN NEW;
+  END IF;
+
+  -- Competitors can only edit/withdraw while the submission window is open
+  SELECT phase_override, submissions_open_at, submissions_close_at
+  INTO v_phase_override, v_open_at, v_close_at
+  FROM public.competition_settings WHERE id = 1;
+
+  IF v_phase_override IS DISTINCT FROM 'SUBMISSIONS_OPEN'
+     AND v_phase_override IS DISTINCT FROM 'CLOSING_SOON'
+     AND (now() < v_open_at OR now() > v_close_at) THEN
+    RAISE EXCEPTION 'Submissions are locked after the portal closes.';
+  END IF;
+
+  -- Prevent tampering with immutable identity fields
+  NEW.competitor_id := OLD.competitor_id;
+  NEW.entry_code := OLD.entry_code;
+  NEW.track := OLD.track;
+  NEW.moderation_note := OLD.moderation_note;
+
+  -- Competitor withdrawal
+  IF NEW.status = 'WITHDRAWN' THEN
+    RETURN NEW;
+  END IF;
+
+  -- Competitor edit: force status back to PENDING_VERIFICATION so edited entries must be re-approved before gallery display
+  NEW.status := 'PENDING_VERIFICATION';
+  NEW.moderation_note := NULL;
+
+  -- Re-check Open category cap if category changed
+  IF NEW.track = 'OPEN' AND NEW.category IS DISTINCT FROM OLD.category THEN
+    IF NEW.category = 'YOUNG_GENERAL' THEN
+      RAISE EXCEPTION 'Open Competition entries must select an official Open category.';
+    END IF;
+
+    SELECT COUNT(*) INTO v_count
+    FROM public.submissions
+    WHERE competitor_id = NEW.competitor_id
+      AND category = NEW.category
+      AND status <> 'WITHDRAWN'
+      AND id <> OLD.id;
+
+    IF v_count >= 3 THEN
+      RAISE EXCEPTION 'Open Competition category limit reached (maximum 3 entries per category).';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_enforce_submission_update ON public.submissions;
+CREATE TRIGGER trg_enforce_submission_update
+  BEFORE UPDATE ON public.submissions
+  FOR EACH ROW
+  EXECUTE FUNCTION public.enforce_submission_update();
+
+-- Trigger: Unlock competitor track if all submissions are withdrawn (0 active entries remaining)
+CREATE OR REPLACE FUNCTION public.sync_competitor_track_lock()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_active_count INTEGER;
+BEGIN
+  IF NEW.status = 'WITHDRAWN' AND OLD.status <> 'WITHDRAWN' THEN
+    SELECT COUNT(*) INTO v_active_count
+    FROM public.submissions
+    WHERE competitor_id = NEW.competitor_id AND status <> 'WITHDRAWN';
+
+    IF v_active_count = 0 THEN
+      UPDATE public.competitors
+      SET locked_track = NULL, updated_at = now()
+      WHERE id = NEW.competitor_id;
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_sync_competitor_track_lock ON public.submissions;
+CREATE TRIGGER trg_sync_competitor_track_lock
+  AFTER UPDATE ON public.submissions
+  FOR EACH ROW
+  EXECUTE FUNCTION public.sync_competitor_track_lock();
+
+
+-- === supabase\migrations\0004_rules_alignment.sql ===
+-- Incremental Migration 0004: Align existing Lumina '26 databases with finalized Official Rules & Regulations
+-- Safe to run on databases already created from earlier 0001-0003 migrations.
+
+-- 1. Update competition schedule defaults
+UPDATE public.competition_settings
+SET
+  submissions_open_at = '2026-12-14T00:00:00+05:30',
+  submissions_close_at = '2026-12-31T23:59:59+05:30',
+  voting_close_at = '2027-01-08T23:59:59+05:30',
+  results_publish_at = '2027-01-18T18:00:00+05:30',
+  updated_at = now()
+WHERE id = 1;
+
+-- 2. Extend capture_date window to Dec 31, 2026 & add finalized rules metadata columns
+ALTER TABLE public.submissions DROP CONSTRAINT IF EXISTS submissions_capture_date_check;
+ALTER TABLE public.submissions
+  ADD CONSTRAINT submissions_capture_date_check
+  CHECK (capture_date >= '2026-01-01' AND capture_date <= '2026-12-31');
+
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS capture_dates_extra TEXT;
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS sky_conditions TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS most_popular_opt_in BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS guide_scope TEXT;
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS guide_camera TEXT;
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS mobile_specs TEXT;
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS total_integration_time TEXT;
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS is_stacked BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS lights_count TEXT;
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS darks_count TEXT;
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS biases_count TEXT;
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS flats_count TEXT;
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS dark_flats_count TEXT;
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS raw_drive_url TEXT;
+
+-- 3. Align judge_scores with the 5 official judging evaluation areas (25+25+20+15+15 = 100)
+ALTER TABLE public.judge_scores DROP CONSTRAINT IF EXISTS judge_scores_technical_quality_check;
+ALTER TABLE public.judge_scores DROP CONSTRAINT IF EXISTS judge_scores_composition_aesthetics_check;
+ALTER TABLE public.judge_scores DROP COLUMN IF EXISTS total_score;
+ALTER TABLE public.judge_scores DROP COLUMN IF EXISTS difficulty_execution;
+ALTER TABLE public.judge_scores ADD COLUMN IF NOT EXISTS scientific_value INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE public.judge_scores ADD COLUMN IF NOT EXISTS workflow_authenticity INTEGER NOT NULL DEFAULT 0;
+
+UPDATE public.judge_scores SET technical_quality = LEAST(technical_quality, 25);
+UPDATE public.judge_scores SET composition_aesthetics = LEAST(composition_aesthetics, 20);
+
+ALTER TABLE public.judge_scores
+  ADD CONSTRAINT judge_scores_technical_quality_check CHECK (technical_quality BETWEEN 0 AND 25);
+ALTER TABLE public.judge_scores
+  ADD CONSTRAINT judge_scores_composition_aesthetics_check CHECK (composition_aesthetics BETWEEN 0 AND 20);
+ALTER TABLE public.judge_scores DROP CONSTRAINT IF EXISTS judge_scores_scientific_value_check;
+ALTER TABLE public.judge_scores
+  ADD CONSTRAINT judge_scores_scientific_value_check CHECK (scientific_value BETWEEN 0 AND 15);
+ALTER TABLE public.judge_scores DROP CONSTRAINT IF EXISTS judge_scores_workflow_authenticity_check;
+ALTER TABLE public.judge_scores
+  ADD CONSTRAINT judge_scores_workflow_authenticity_check CHECK (workflow_authenticity BETWEEN 0 AND 15);
+
+ALTER TABLE public.judge_scores
+  ADD COLUMN total_score INTEGER GENERATED ALWAYS AS (
+    technical_quality + processing_skill + composition_aesthetics + scientific_value + workflow_authenticity
+  ) STORED;
+
+-- 4. Tighten public image bucket to 4 MB JPEG per Official Rules
+UPDATE storage.buckets
+SET
+  file_size_limit = 4194304,
+  allowed_mime_types = ARRAY['image/jpeg']
+WHERE id = 'submissions-public';
+
+-- Note: To grant Admin Mode access to a registered Supabase user, run:
+-- INSERT INTO public.user_roles (user_id, role)
+-- SELECT id, 'admin'::public.app_role FROM auth.users WHERE email = 'your-admin@example.com'
+-- ON CONFLICT (user_id) DO UPDATE SET role = 'admin';
 
 
 -- === supabase\migrations\0002_rls_and_views.sql ===
@@ -407,15 +614,16 @@ CREATE POLICY "Competitor insert own submission" ON public.submissions
   FOR INSERT WITH CHECK (competitor_id = auth.uid());
 
 DROP POLICY IF EXISTS "Competitor withdraw own before close" ON public.submissions;
-CREATE POLICY "Competitor withdraw own before close" ON public.submissions
+DROP POLICY IF EXISTS "Competitor edit or withdraw own before close" ON public.submissions;
+CREATE POLICY "Competitor edit or withdraw own before close" ON public.submissions
   FOR UPDATE
   USING (competitor_id = auth.uid() OR public.has_role('admin'))
   WITH CHECK (
     public.has_role('admin')
-    OR (competitor_id = auth.uid() AND status = 'WITHDRAWN')
+    OR (competitor_id = auth.uid() AND status IN ('PENDING_VERIFICATION', 'WITHDRAWN'))
   );
 
--- Submission files (RAW strictly private)
+-- Submission files (RAW strictly private; competitors can insert/update their own processed image)
 DROP POLICY IF EXISTS "Read public processed or own or staff" ON public.submission_files;
 CREATE POLICY "Read public processed or own or staff" ON public.submission_files
   FOR SELECT USING (
@@ -431,6 +639,15 @@ DROP POLICY IF EXISTS "Insert own submission files" ON public.submission_files;
 CREATE POLICY "Insert own submission files" ON public.submission_files
   FOR INSERT WITH CHECK (
     EXISTS (
+      SELECT 1 FROM public.submissions s WHERE s.id = submission_id AND s.competitor_id = auth.uid()
+    )
+  );
+
+DROP POLICY IF EXISTS "Update own submission files" ON public.submission_files;
+CREATE POLICY "Update own submission files" ON public.submission_files
+  FOR UPDATE USING (
+    public.has_role('admin')
+    OR EXISTS (
       SELECT 1 FROM public.submissions s WHERE s.id = submission_id AND s.competitor_id = auth.uid()
     )
   );
@@ -471,8 +688,9 @@ DROP POLICY IF EXISTS "Staff write audit logs" ON public.audit_logs;
 CREATE POLICY "Staff write audit logs" ON public.audit_logs
   FOR INSERT WITH CHECK (public.has_role('admin') OR public.has_role('judge'));
 
--- Safe Public Gallery View (Exposes NO email, phone, DOB, or private RAW paths)
-CREATE OR REPLACE VIEW public.public_gallery_entries AS
+-- Safe Public Gallery View (Exposes NO email, phone, DOB, raw_drive_url, or private RAW paths)
+DROP VIEW IF EXISTS public.public_gallery_entries;
+CREATE VIEW public.public_gallery_entries AS
 SELECT
   s.id,
   s.entry_code,
@@ -482,18 +700,31 @@ SELECT
   s.title,
   s.description,
   s.capture_date,
+  s.capture_dates_extra,
   s.capture_location,
+  s.sky_conditions,
   s.district,
+  s.most_popular_opt_in,
   s.is_mobile_capture,
   s.astroprocessor_opt_in,
   s.camera_model,
   s.optics_model,
   s.focal_length_mm,
   s.mount_tracker,
+  s.guide_scope,
+  s.guide_camera,
+  s.mobile_specs,
   s.iso,
   s.shutter_exposure,
+  s.total_integration_time,
   s.aperture_f,
   s.total_integration_sec,
+  s.is_stacked,
+  s.lights_count,
+  s.darks_count,
+  s.biases_count,
+  s.flats_count,
+  s.dark_flats_count,
   s.processing_software,
   s.processing_notes,
   s.status,
@@ -501,6 +732,9 @@ SELECT
   c.full_name AS photographer_name,
   c.affiliation AS photographer_affiliation,
   sf.storage_path AS processed_image_path,
+  sf.width_px AS image_width,
+  sf.height_px AS image_height,
+  sf.file_size_bytes AS image_file_size,
   aw.award_title AS award_label,
   aw.placement AS award_placement,
   (SELECT COUNT(*)::INTEGER FROM public.public_votes pv WHERE pv.submission_id = s.id) AS vote_count
@@ -520,15 +754,15 @@ GRANT SELECT ON public.public_gallery_entries TO anon, authenticated;
 
 
 -- === supabase\migrations\0003_storage_buckets.sql ===
--- Storage buckets for processed exhibition images (public CDN) and private RAW verification files
+-- Storage buckets for processed exhibition JPEG images (public CDN, max 4 MB) and optional legacy private RAW files
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
   'submissions-public',
   'submissions-public',
   true,
-  26214400, -- 25 MB
-  ARRAY['image/jpeg', 'image/png']
+  4194304, -- 4 MB max per Official Rules
+  ARRAY['image/jpeg']
 ) ON CONFLICT (id) DO UPDATE SET
   public = EXCLUDED.public,
   file_size_limit = EXCLUDED.file_size_limit,
@@ -539,7 +773,7 @@ VALUES (
   'submissions-raw-private',
   'submissions-raw-private',
   false,
-  52428800 -- 50 MB (Supabase Free tier max; raise if upgraded to Pro)
+  52428800 -- 50 MB (legacy bucket retained for backwards compatibility)
 ) ON CONFLICT (id) DO UPDATE SET
   public = EXCLUDED.public,
   file_size_limit = EXCLUDED.file_size_limit;
@@ -553,6 +787,15 @@ DROP POLICY IF EXISTS "Authenticated upload own folder public" ON storage.object
 CREATE POLICY "Authenticated upload own folder public"
   ON storage.objects FOR INSERT
   WITH CHECK (
+    bucket_id = 'submissions-public'
+    AND auth.role() = 'authenticated'
+    AND (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+DROP POLICY IF EXISTS "Authenticated update own folder public" ON storage.objects;
+CREATE POLICY "Authenticated update own folder public"
+  ON storage.objects FOR UPDATE
+  USING (
     bucket_id = 'submissions-public'
     AND auth.role() = 'authenticated'
     AND (storage.foldername(name))[1] = auth.uid()::text
@@ -590,9 +833,27 @@ CREATE POLICY "Authenticated delete own uploaded files"
 
 
 -- === supabase\seed.sql ===
--- Seed baseline Lumina '26 configuration and official webinar modules (from overview.md)
+-- Seed baseline Lumina '26 configuration and official webinar modules (aligned with finalized rules)
 
-INSERT INTO public.competition_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.competition_settings (
+  id,
+  submissions_open_at,
+  submissions_close_at,
+  voting_close_at,
+  results_publish_at
+)
+VALUES (
+  1,
+  '2026-12-14T00:00:00+05:30',
+  '2026-12-31T23:59:59+05:30',
+  '2027-01-08T23:59:59+05:30',
+  '2027-01-18T18:00:00+05:30'
+)
+ON CONFLICT (id) DO UPDATE SET
+  submissions_open_at = EXCLUDED.submissions_open_at,
+  submissions_close_at = EXCLUDED.submissions_close_at,
+  voting_close_at = EXCLUDED.voting_close_at,
+  results_publish_at = EXCLUDED.results_publish_at;
 
 INSERT INTO public.webinars (module_code, title, description, status, display_order)
 VALUES
@@ -624,14 +885,15 @@ ON CONFLICT (module_code) DO UPDATE SET
 
 INSERT INTO public.announcements (title, body, tag, is_pinned, cta_label, cta_href)
 SELECT
-  'Submission Window Open Until December 28, 2026',
-  'Upload original celestial imagery captured between January 1, 2026 and December 28, 2026 alongside required EXIF metadata and original unedited RAW files for verification.',
+  'Submission Portal Open December 14 â€“ December 31, 2026',
+  'Upload original celestial imagery captured between January 1, 2026 and December 31, 2026 (.jpg/.jpeg, Full HD min, max 4 MB) alongside required metadata, processing workflow, and a Google Drive verification link.',
   'SUBMISSIONS',
   true,
   'Submit Photograph',
   '/submit'
 WHERE NOT EXISTS (
   SELECT 1 FROM public.announcements
-  WHERE title = 'Submission Window Open Until December 28, 2026'
+  WHERE title = 'Submission Portal Open December 14 â€“ December 31, 2026'
 );
+
 

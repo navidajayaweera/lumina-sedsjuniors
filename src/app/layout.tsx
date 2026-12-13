@@ -13,7 +13,6 @@ import { SpotlightCursorTracker } from "@/components/motion/SpotlightCursorTrack
 import { CustomCursor } from "@/components/motion/CustomCursor";
 import { InitialLoader } from "@/components/layout/InitialLoader";
 import { Navbar } from "@/components/layout/Navbar";
-import { TrackEntriesDrawer } from "@/components/layout/TrackEntriesDrawer";
 import { Footer } from "@/components/layout/Footer";
 import { OFFICIAL_EMAIL, SOCIAL_LINKS } from "@/lib/competition/constants";
 
@@ -121,7 +120,6 @@ export default function RootLayout({
             <SpotlightCursorTracker />
             <CosmicBackdrop />
             <Navbar />
-            <TrackEntriesDrawer />
             <main className="min-h-[70vh]">{children}</main>
             <Footer />
           </MotionProvider>

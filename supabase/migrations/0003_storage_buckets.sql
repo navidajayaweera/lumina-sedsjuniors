@@ -1,12 +1,12 @@
--- Storage buckets for processed exhibition images (public CDN) and private RAW verification files
+-- Storage buckets for processed exhibition JPEG images (public CDN, max 4 MB) and optional legacy private RAW files
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
   'submissions-public',
   'submissions-public',
   true,
-  26214400, -- 25 MB
-  ARRAY['image/jpeg', 'image/png']
+  4194304, -- 4 MB max per Official Rules
+  ARRAY['image/jpeg']
 ) ON CONFLICT (id) DO UPDATE SET
   public = EXCLUDED.public,
   file_size_limit = EXCLUDED.file_size_limit,
@@ -17,7 +17,7 @@ VALUES (
   'submissions-raw-private',
   'submissions-raw-private',
   false,
-  52428800 -- 50 MB (Supabase Free tier max; raise if upgraded to Pro)
+  52428800 -- 50 MB (legacy bucket retained for backwards compatibility)
 ) ON CONFLICT (id) DO UPDATE SET
   public = EXCLUDED.public,
   file_size_limit = EXCLUDED.file_size_limit;
@@ -31,6 +31,15 @@ DROP POLICY IF EXISTS "Authenticated upload own folder public" ON storage.object
 CREATE POLICY "Authenticated upload own folder public"
   ON storage.objects FOR INSERT
   WITH CHECK (
+    bucket_id = 'submissions-public'
+    AND auth.role() = 'authenticated'
+    AND (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+DROP POLICY IF EXISTS "Authenticated update own folder public" ON storage.objects;
+CREATE POLICY "Authenticated update own folder public"
+  ON storage.objects FOR UPDATE
+  USING (
     bucket_id = 'submissions-public'
     AND auth.role() = 'authenticated'
     AND (storage.foldername(name))[1] = auth.uid()::text

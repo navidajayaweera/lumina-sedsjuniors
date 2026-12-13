@@ -135,9 +135,9 @@ export default async function GalleryEntryPage({
               </dd>
             </div>
             <div>
-              <dt className="text-[#8FA8C8]">Exposure</dt>
+              <dt className="text-[#8FA8C8]">Exposure / Integration</dt>
               <dd className="mt-1 font-mono tabular-nums text-slate-200">
-                {entry.shutter_exposure}
+                {entry.total_integration_time || entry.shutter_exposure}
               </dd>
             </div>
             <div>
@@ -146,6 +146,26 @@ export default async function GalleryEntryPage({
                 {entry.iso} · {entry.aperture_f}
               </dd>
             </div>
+            {entry.sky_conditions && (
+              <div className="col-span-2">
+                <dt className="text-[#8FA8C8]">Sky Conditions</dt>
+                <dd className="mt-1 text-slate-300">{entry.sky_conditions}</dd>
+              </div>
+            )}
+            {entry.is_stacked && (
+              <div className="col-span-2">
+                <dt className="text-[#8FA8C8]">Stacking Subframes</dt>
+                <dd className="mt-1 font-mono text-[11px] text-blue-200">
+                  Lights: {entry.lights_count || "0"} · Darks:{" "}
+                  {entry.darks_count || "0"} · Biases:{" "}
+                  {entry.biases_count || "0"} · Flats:{" "}
+                  {entry.flats_count || "0"}
+                  {entry.dark_flats_count
+                    ? ` · Dark Flats: ${entry.dark_flats_count}`
+                    : ""}
+                </dd>
+              </div>
+            )}
             <div className="col-span-2">
               <dt className="text-[#8FA8C8]">Software</dt>
               <dd className="mt-1 text-slate-300">
@@ -154,7 +174,7 @@ export default async function GalleryEntryPage({
             </div>
             {entry.processing_notes && (
               <div className="col-span-2">
-                <dt className="text-[#8FA8C8]">Processing Notes</dt>
+                <dt className="text-[#8FA8C8]">Processing Workflow</dt>
                 <dd className="mt-1 leading-relaxed text-[#9FB5D1]">
                   {entry.processing_notes}
                 </dd>

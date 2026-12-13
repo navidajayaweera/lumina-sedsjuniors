@@ -22,6 +22,8 @@ export interface GallerySubmission {
   entryCode: string;
   competitorId?: string;
   photographerName: string;
+  photographerEmail?: string;
+  photographerPhone?: string;
   affiliation: string;
   district: string;
   track: CompetitionTrack;
@@ -30,10 +32,18 @@ export interface GallerySubmission {
   title: string;
   description: string;
   captureDate: string;
+  captureDatesExtra?: string;
   captureLocation: string;
+  skyConditions: string;
+  mostPopularOptIn: boolean;
   isMobileCapture: boolean;
   astroprocessorOptIn: boolean;
   imageUrl: string;
+  processedStoragePath?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+  imageFileSize?: number;
+  rawDriveUrl?: string;
   rawStoragePath?: string;
   rawFileName?: string;
   masterFileName?: string;
@@ -41,9 +51,19 @@ export interface GallerySubmission {
   opticsModel: string;
   focalLengthMm: string;
   mountTracker: string;
+  guideScope?: string;
+  guideCamera?: string;
+  mobileSpecs?: string;
   iso: string;
   shutterExposure: string;
+  totalIntegrationTime: string;
   apertureF: string;
+  isStacked: boolean;
+  lightsCount?: string;
+  darksCount?: string;
+  biasesCount?: string;
+  flatsCount?: string;
+  darkFlatsCount?: string;
   processingSoftware: string;
   processingNotes: string;
   status: SubmissionStatus;
@@ -57,6 +77,7 @@ export interface GallerySubmission {
     | "SECOND_RUNNER_UP"
     | "SPECIAL";
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface AnnouncementItem {
@@ -99,6 +120,7 @@ export interface JudgeMark {
   technicalQuality: number;
   processingSkill: number;
   compositionAesthetics: number;
-  difficultyExecution: number;
+  scientificValue: number;
+  workflowAuthenticity: number;
   comments: string;
 }

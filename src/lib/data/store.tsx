@@ -9,12 +9,14 @@ import React, {
   useState,
 } from "react";
 import type { User } from "@supabase/supabase-js";
-import * as tus from "tus-js-client";
 import { createClient } from "@/lib/supabase/client";
-import type {
-  CompetitionTrack,
-  SubmissionCategory,
-  SubmissionStatus,
+import {
+  ENTRY_LIMITS,
+  OPEN_CATEGORIES,
+  type CompetitionTrack,
+  type OpenCategory,
+  type SubmissionCategory,
+  type SubmissionStatus,
 } from "../competition/constants";
 import type { CompetitionPhase } from "../competition/phase";
 import type {
@@ -27,6 +29,41 @@ import type {
   WebinarItem,
 } from "./types";
 
+export interface EntryFieldsInput {
+  track: CompetitionTrack;
+  category: SubmissionCategory;
+  subjectTag: string;
+  title: string;
+  description: string;
+  captureDate: string;
+  captureDatesExtra?: string;
+  captureLocation: string;
+  skyConditions: string;
+  mostPopularOptIn: boolean;
+  isMobileCapture: boolean;
+  astroprocessorOptIn: boolean;
+  rawDriveUrl: string;
+  cameraModel: string;
+  opticsModel: string;
+  focalLengthMm: string;
+  mountTracker: string;
+  guideScope?: string;
+  guideCamera?: string;
+  mobileSpecs?: string;
+  iso: string;
+  shutterExposure: string;
+  totalIntegrationTime: string;
+  apertureF: string;
+  isStacked: boolean;
+  lightsCount?: string;
+  darksCount?: string;
+  biasesCount?: string;
+  flatsCount?: string;
+  darkFlatsCount?: string;
+  processingSoftware: string;
+  processingNotes: string;
+}
+
 export interface SubmitEntryInput {
   profile: {
     fullName: string;
@@ -35,29 +72,40 @@ export interface SubmitEntryInput {
     whatsappPhone: string;
     district: string;
   };
-  entry: {
-    track: CompetitionTrack;
-    category: SubmissionCategory;
-    subjectTag: string;
-    title: string;
-    description: string;
-    captureDate: string;
-    captureLocation: string;
-    isMobileCapture: boolean;
-    astroprocessorOptIn: boolean;
-    cameraModel: string;
-    opticsModel: string;
-    focalLengthMm: string;
-    mountTracker: string;
-    iso: string;
-    shutterExposure: string;
-    apertureF: string;
-    processingSoftware: string;
-    processingNotes: string;
-  };
+  entry: EntryFieldsInput;
   processedFile: File;
-  rawFile: File;
+  imageWidth?: number;
+  imageHeight?: number;
   onProgress?: (stage: string, pct: number) => void;
+}
+
+export interface UpdateEntryInput {
+  profile: {
+    fullName: string;
+    dateOfBirth: string;
+    affiliation: string;
+    whatsappPhone: string;
+    district: string;
+  };
+  entry: EntryFieldsInput;
+  processedFile?: File | null;
+  imageWidth?: number;
+  imageHeight?: number;
+  onProgress?: (stage: string, pct: number) => void;
+}
+
+export interface CategoryQuotaSummary {
+  lockedTrack: CompetitionTrack | null;
+  youngUsed: number;
+  youngLimit: number;
+  youngRemaining: number;
+  openTotalUsed: number;
+  openTotalLimit: number;
+  openTotalRemaining: number;
+  byOpenCategory: Record<
+    OpenCategory,
+    { used: number; limit: number; remaining: number }
+  >;
 }
 
 interface LuminaContextValue {
@@ -77,37 +125,39 @@ interface LuminaContextValue {
   votedIds: string[];
   phaseOverride: CompetitionPhase | null;
   resultsPublished: boolean;
-  drawerOpen: boolean;
-  setDrawerOpen: (open: boolean) => void;
   refreshData: () => Promise<void>;
   signOut: () => Promise<void>;
   submitEntry: (input: SubmitEntryInput) => Promise<GallerySubmission>;
+  updateEntry: (
+    submissionId: string,
+    input: UpdateEntryInput
+  ) => Promise<GallerySubmission>;
   withdrawSubmission: (id: string) => Promise<void>;
   moderateSubmission: (
     id: string,
     status: SubmissionStatus,
     note?: string
   ) => Promise<void>;
-  toggleVote: (id: string) => Promise<{ ok: boolean; requiresAuth?: boolean; error?: string }>;
+  toggleVote: (
+    id: string
+  ) => Promise<{ ok: boolean; requiresAuth?: boolean; error?: string }>;
   saveJudgeMark: (mark: JudgeMark) => Promise<void>;
   addAnnouncement: (
     item: Omit<AnnouncementItem, "id" | "publishedAt">
   ) => Promise<void>;
   updateWebinar: (id: string, patch: Partial<WebinarItem>) => Promise<void>;
   setResultsPublished: (published: boolean) => Promise<void>;
+  setPhaseOverride: (phase: CompetitionPhase | null) => Promise<void>;
   getPrivateRawSignedUrl: (storagePath: string) => Promise<string | null>;
   getMyQuota: (
     track: CompetitionTrack,
-    category?: SubmissionCategory
+    category?: SubmissionCategory,
+    excludeSubmissionId?: string
   ) => { used: number; limit: number; lockedTrack: CompetitionTrack | null };
+  getCategoryQuotas: () => CategoryQuotaSummary;
 }
 
 const LuminaContext = createContext<LuminaContextValue | null>(null);
-
-function getFileExt(name: string): string {
-  const idx = name.lastIndexOf(".");
-  return idx >= 0 ? name.slice(idx).toLowerCase() : "";
-}
 
 function getPublicUrl(path: string | null | undefined): string {
   if (!path) return "";
@@ -117,59 +167,15 @@ function getPublicUrl(path: string | null | undefined): string {
   return `${baseUrl}/storage/v1/object/public/submissions-public/${path}`;
 }
 
-function isMissingTableError(error: { code?: string; message?: string } | null) {
+function isMissingTableError(
+  error: { code?: string; message?: string } | null
+) {
   if (!error) return false;
   return (
     error.code === "42P01" ||
     error.code === "PGRST205" ||
     (error.message ?? "").includes("schema cache")
   );
-}
-
-async function uploadWithTus(params: {
-  bucket: string;
-  objectPath: string;
-  file: File;
-  accessToken: string;
-  onProgress?: (pct: number) => void;
-}): Promise<void> {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-
-  return new Promise((resolve, reject) => {
-    const upload = new tus.Upload(params.file, {
-      endpoint: `${supabaseUrl}/storage/v1/upload/resumable`,
-      retryDelays: [0, 1500, 3000],
-      headers: {
-        authorization: `Bearer ${params.accessToken}`,
-        apikey: anonKey,
-        "x-upsert": "false",
-      },
-      uploadDataDuringCreation: true,
-      removeFingerprintOnSuccess: true,
-      metadata: {
-        bucketName: params.bucket,
-        objectName: params.objectPath,
-        contentType: params.file.type || "application/octet-stream",
-        cacheControl: "3600",
-      },
-      chunkSize: 6 * 1024 * 1024,
-      onError(err) {
-        reject(err);
-      },
-      onProgress(bytesUploaded, bytesTotal) {
-        if (bytesTotal > 0 && params.onProgress) {
-          params.onProgress(Math.round((bytesUploaded / bytesTotal) * 100));
-        }
-      },
-      onSuccess() {
-        params.onProgress?.(100);
-        resolve();
-      },
-    });
-
-    upload.start();
-  });
 }
 
 export function LuminaProvider({ children }: { children: React.ReactNode }) {
@@ -191,12 +197,94 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
   const [speakers, setSpeakers] = useState<SpeakerItem[]>([]);
   const [judgeMarks, setJudgeMarks] = useState<Record<string, JudgeMark>>({});
   const [votedIds, setVotedIds] = useState<string[]>([]);
-  const [phaseOverride, setPhaseOverride] = useState<CompetitionPhase | null>(
-    null
-  );
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [phaseOverride, setPhaseOverrideState] =
+    useState<CompetitionPhase | null>(null);
 
   const resultsPublished = phaseOverride === "RESULTS_PUBLISHED";
+
+  const mapPrivateSubmission = useCallback(
+    (
+      row: Record<string, unknown>,
+      compName: string,
+      compAff: string,
+      compEmail?: string,
+      compPhone?: string
+    ): GallerySubmission => {
+      const files =
+        (row.submission_files as
+          | {
+              file_kind: string;
+              storage_path: string;
+              storage_bucket: string;
+              width_px?: number | null;
+              height_px?: number | null;
+              file_size_bytes?: number | null;
+            }[]
+          | undefined) ?? [];
+      const processed = files.find((f) => f.file_kind === "PROCESSED");
+      const raw = files.find((f) => f.file_kind === "RAW_VERIFICATION");
+      const master = files.find((f) => f.file_kind === "STACKED_MASTER");
+
+      return {
+        id: String(row.id),
+        entryCode: String(row.entry_code),
+        competitorId: String(row.competitor_id),
+        photographerName: compName,
+        photographerEmail: compEmail,
+        photographerPhone: compPhone,
+        affiliation: compAff,
+        district: String(row.district ?? ""),
+        track: row.track as CompetitionTrack,
+        category: row.category as SubmissionCategory,
+        subjectTag: String(row.subject_tag ?? ""),
+        title: String(row.title),
+        description: String(row.description ?? ""),
+        captureDate: String(row.capture_date),
+        captureDatesExtra: (row.capture_dates_extra as string | null) ?? "",
+        captureLocation: String(row.capture_location),
+        skyConditions: String(row.sky_conditions ?? ""),
+        mostPopularOptIn: Boolean(row.most_popular_opt_in),
+        isMobileCapture: Boolean(row.is_mobile_capture),
+        astroprocessorOptIn: Boolean(row.astroprocessor_opt_in),
+        imageUrl: getPublicUrl(processed?.storage_path),
+        processedStoragePath: processed?.storage_path,
+        imageWidth: processed?.width_px ?? undefined,
+        imageHeight: processed?.height_px ?? undefined,
+        imageFileSize: processed?.file_size_bytes
+          ? Number(processed.file_size_bytes)
+          : undefined,
+        rawDriveUrl: (row.raw_drive_url as string | null) ?? undefined,
+        rawStoragePath: raw?.storage_path,
+        rawFileName: raw?.storage_path?.split("/").pop(),
+        masterFileName: master?.storage_path?.split("/").pop(),
+        cameraModel: String(row.camera_model),
+        opticsModel: String(row.optics_model),
+        focalLengthMm: String(row.focal_length_mm ?? ""),
+        mountTracker: String(row.mount_tracker ?? ""),
+        guideScope: (row.guide_scope as string | null) ?? "",
+        guideCamera: (row.guide_camera as string | null) ?? "",
+        mobileSpecs: (row.mobile_specs as string | null) ?? "",
+        iso: String(row.iso ?? ""),
+        shutterExposure: String(row.shutter_exposure),
+        totalIntegrationTime: String(row.total_integration_time ?? ""),
+        apertureF: String(row.aperture_f ?? ""),
+        isStacked: Boolean(row.is_stacked),
+        lightsCount: (row.lights_count as string | null) ?? "",
+        darksCount: (row.darks_count as string | null) ?? "",
+        biasesCount: (row.biases_count as string | null) ?? "",
+        flatsCount: (row.flats_count as string | null) ?? "",
+        darkFlatsCount: (row.dark_flats_count as string | null) ?? "",
+        processingSoftware: String(row.processing_software),
+        processingNotes: String(row.processing_notes ?? ""),
+        status: row.status as SubmissionStatus,
+        moderationNote: (row.moderation_note as string | null) ?? undefined,
+        votes: 0,
+        createdAt: String(row.created_at ?? ""),
+        updatedAt: String(row.updated_at ?? ""),
+      };
+    },
+    []
+  );
 
   const loadData = useCallback(
     async (currentUser: User | null) => {
@@ -238,7 +326,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
         }
         setSchemaReady(true);
 
-        setPhaseOverride(
+        setPhaseOverrideState(
           (settingsRes.data?.phase_override as CompetitionPhase | null) ?? null
         );
 
@@ -299,17 +387,35 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
             title: row.title,
             description: row.description ?? "",
             captureDate: row.capture_date,
+            captureDatesExtra: row.capture_dates_extra ?? "",
             captureLocation: row.capture_location,
+            skyConditions: row.sky_conditions ?? "",
+            mostPopularOptIn: Boolean(row.most_popular_opt_in),
             isMobileCapture: Boolean(row.is_mobile_capture),
             astroprocessorOptIn: Boolean(row.astroprocessor_opt_in),
             imageUrl: getPublicUrl(row.processed_image_path),
+            imageWidth: row.image_width ?? undefined,
+            imageHeight: row.image_height ?? undefined,
+            imageFileSize: row.image_file_size
+              ? Number(row.image_file_size)
+              : undefined,
             cameraModel: row.camera_model,
             opticsModel: row.optics_model,
             focalLengthMm: row.focal_length_mm ?? "",
             mountTracker: row.mount_tracker ?? "",
+            guideScope: row.guide_scope ?? "",
+            guideCamera: row.guide_camera ?? "",
+            mobileSpecs: row.mobile_specs ?? "",
             iso: row.iso ?? "",
             shutterExposure: row.shutter_exposure,
+            totalIntegrationTime: row.total_integration_time ?? "",
             apertureF: row.aperture_f ?? "",
+            isStacked: Boolean(row.is_stacked),
+            lightsCount: row.lights_count ?? "",
+            darksCount: row.darks_count ?? "",
+            biasesCount: row.biases_count ?? "",
+            flatsCount: row.flats_count ?? "",
+            darkFlatsCount: row.dark_flats_count ?? "",
             processingSoftware: row.processing_software,
             processingNotes: row.processing_notes ?? "",
             status: row.status,
@@ -344,7 +450,9 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
             .maybeSingle(),
           supabase
             .from("submissions")
-            .select("*, submission_files(file_kind, storage_path, storage_bucket)")
+            .select(
+              "*, submission_files(file_kind, storage_path, storage_bucket, width_px, height_px, file_size_bytes)"
+            )
             .eq("competitor_id", currentUser.id)
             .order("created_at", { ascending: false }),
           supabase
@@ -373,59 +481,6 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
 
         setVotedIds((myVotesRes.data ?? []).map((v) => v.submission_id));
 
-        const mapPrivateSubmission = (
-          row: Record<string, unknown>,
-          compName: string,
-          compAff: string
-        ): GallerySubmission => {
-          const files =
-            (row.submission_files as
-              | {
-                  file_kind: string;
-                  storage_path: string;
-                  storage_bucket: string;
-                }[]
-              | undefined) ?? [];
-          const processed = files.find((f) => f.file_kind === "PROCESSED");
-          const raw = files.find((f) => f.file_kind === "RAW_VERIFICATION");
-          const master = files.find((f) => f.file_kind === "STACKED_MASTER");
-
-          return {
-            id: String(row.id),
-            entryCode: String(row.entry_code),
-            competitorId: String(row.competitor_id),
-            photographerName: compName,
-            affiliation: compAff,
-            district: String(row.district ?? ""),
-            track: row.track as CompetitionTrack,
-            category: row.category as SubmissionCategory,
-            subjectTag: String(row.subject_tag ?? ""),
-            title: String(row.title),
-            description: String(row.description ?? ""),
-            captureDate: String(row.capture_date),
-            captureLocation: String(row.capture_location),
-            isMobileCapture: Boolean(row.is_mobile_capture),
-            astroprocessorOptIn: Boolean(row.astroprocessor_opt_in),
-            imageUrl: getPublicUrl(processed?.storage_path),
-            rawStoragePath: raw?.storage_path,
-            rawFileName: raw?.storage_path?.split("/").pop(),
-            masterFileName: master?.storage_path?.split("/").pop(),
-            cameraModel: String(row.camera_model),
-            opticsModel: String(row.optics_model),
-            focalLengthMm: String(row.focal_length_mm ?? ""),
-            mountTracker: String(row.mount_tracker ?? ""),
-            iso: String(row.iso ?? ""),
-            shutterExposure: String(row.shutter_exposure),
-            apertureF: String(row.aperture_f ?? ""),
-            processingSoftware: String(row.processing_software),
-            processingNotes: String(row.processing_notes ?? ""),
-            status: row.status as SubmissionStatus,
-            moderationNote: (row.moderation_note as string | null) ?? undefined,
-            votes: 0,
-            createdAt: String(row.created_at ?? ""),
-          };
-        };
-
         setMySubmissions(
           (mySubsRes.data ?? []).map((row) =>
             mapPrivateSubmission(
@@ -442,7 +497,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
             supabase
               .from("submissions")
               .select(
-                "*, competitors(full_name, affiliation), submission_files(file_kind, storage_path, storage_bucket)"
+                "*, competitors(full_name, email, whatsapp_phone, affiliation), submission_files(file_kind, storage_path, storage_bucket, width_px, height_px, file_size_bytes)"
               )
               .order("created_at", { ascending: false }),
             supabase
@@ -454,13 +509,20 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
           setAllSubmissions(
             (allSubsRes.data ?? []).map((row) => {
               const comp = row.competitors as
-                | { full_name?: string; affiliation?: string }
+                | {
+                    full_name?: string;
+                    email?: string;
+                    whatsapp_phone?: string;
+                    affiliation?: string;
+                  }
                 | null
                 | undefined;
               return mapPrivateSubmission(
                 row as Record<string, unknown>,
                 comp?.full_name ?? "Competitor",
-                comp?.affiliation ?? ""
+                comp?.affiliation ?? "",
+                comp?.email ?? "",
+                comp?.whatsapp_phone ?? ""
               );
             })
           );
@@ -469,10 +531,11 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
           for (const m of marksRes.data ?? []) {
             marksMap[m.submission_id] = {
               submissionId: m.submission_id,
-              technicalQuality: m.technical_quality,
-              processingSkill: m.processing_skill,
-              compositionAesthetics: m.composition_aesthetics,
-              difficultyExecution: m.difficulty_execution,
+              technicalQuality: Number(m.technical_quality ?? 0),
+              processingSkill: Number(m.processing_skill ?? 0),
+              compositionAesthetics: Number(m.composition_aesthetics ?? 0),
+              scientificValue: Number(m.scientific_value ?? 0),
+              workflowAuthenticity: Number(m.workflow_authenticity ?? 0),
               comments: m.comments ?? "",
             };
           }
@@ -485,7 +548,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
         setDataLoading(false);
       }
     },
-    [supabase]
+    [supabase, mapPrivateSubmission]
   );
 
   useEffect(() => {
@@ -525,19 +588,25 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
-    setDrawerOpen(false);
   }, [supabase]);
 
   const getMyQuota = useCallback(
-    (track: CompetitionTrack, category?: SubmissionCategory) => {
-      const active = mySubmissions.filter((s) => s.status !== "WITHDRAWN");
+    (
+      track: CompetitionTrack,
+      category?: SubmissionCategory,
+      excludeSubmissionId?: string
+    ) => {
+      const active = mySubmissions.filter(
+        (s) => s.status !== "WITHDRAWN" && s.id !== excludeSubmissionId
+      );
+      const allActive = mySubmissions.filter((s) => s.status !== "WITHDRAWN");
       const lockedTrack =
-        competitorProfile?.lockedTrack ?? active[0]?.track ?? null;
+        competitorProfile?.lockedTrack ?? allActive[0]?.track ?? null;
 
       if (track === "YOUNG") {
         return {
           used: active.filter((s) => s.track === "YOUNG").length,
-          limit: 5,
+          limit: ENTRY_LIMITS.YOUNG_MAX_TOTAL,
           lockedTrack,
         };
       }
@@ -547,19 +616,54 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
           used: active.filter(
             (s) => s.track === "OPEN" && s.category === category
           ).length,
-          limit: 3,
+          limit: ENTRY_LIMITS.OPEN_MAX_PER_CATEGORY,
           lockedTrack,
         };
       }
 
       return {
         used: active.filter((s) => s.track === "OPEN").length,
-        limit: 12,
+        limit: ENTRY_LIMITS.OPEN_MAX_TOTAL,
         lockedTrack,
       };
     },
     [mySubmissions, competitorProfile]
   );
+
+  const getCategoryQuotas = useCallback((): CategoryQuotaSummary => {
+    const active = mySubmissions.filter((s) => s.status !== "WITHDRAWN");
+    const lockedTrack =
+      competitorProfile?.lockedTrack ?? active[0]?.track ?? null;
+
+    const youngUsed = active.filter((s) => s.track === "YOUNG").length;
+    const openTotalUsed = active.filter((s) => s.track === "OPEN").length;
+
+    const byOpenCategory = {} as CategoryQuotaSummary["byOpenCategory"];
+    for (const cat of OPEN_CATEGORIES) {
+      const used = active.filter(
+        (s) => s.track === "OPEN" && s.category === cat.id
+      ).length;
+      byOpenCategory[cat.id] = {
+        used,
+        limit: ENTRY_LIMITS.OPEN_MAX_PER_CATEGORY,
+        remaining: Math.max(0, ENTRY_LIMITS.OPEN_MAX_PER_CATEGORY - used),
+      };
+    }
+
+    return {
+      lockedTrack,
+      youngUsed,
+      youngLimit: ENTRY_LIMITS.YOUNG_MAX_TOTAL,
+      youngRemaining: Math.max(0, ENTRY_LIMITS.YOUNG_MAX_TOTAL - youngUsed),
+      openTotalUsed,
+      openTotalLimit: ENTRY_LIMITS.OPEN_MAX_TOTAL,
+      openTotalRemaining: Math.max(
+        0,
+        ENTRY_LIMITS.OPEN_MAX_TOTAL - openTotalUsed
+      ),
+      byOpenCategory,
+    };
+  }, [mySubmissions, competitorProfile]);
 
   const submitEntry = useCallback(
     async (input: SubmitEntryInput): Promise<GallerySubmission> => {
@@ -567,14 +671,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
         throw new Error("Please sign in before submitting an entry.");
       }
 
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session?.access_token) {
-        throw new Error("Your session expired. Please sign in again.");
-      }
-
-      input.onProgress?.("Saving competitor profile...", 5);
+      input.onProgress?.("Saving competitor profile...", 10);
 
       const { error: profileErr } = await supabase.from("competitors").upsert(
         {
@@ -591,63 +688,31 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
       );
 
       if (profileErr) {
-        throw new Error(`Could not save competitor profile: ${profileErr.message}`);
+        throw new Error(
+          `Could not save competitor profile: ${profileErr.message}`
+        );
       }
 
       const submissionId = crypto.randomUUID();
-      const processedExt = getFileExt(input.processedFile.name) || ".jpg";
-      const rawExt = getFileExt(input.rawFile.name) || ".dng";
-      const processedPath = `${user.id}/${submissionId}/processed${processedExt}`;
-      const rawPath = `${user.id}/${submissionId}/raw${rawExt}`;
+      const processedPath = `${user.id}/${submissionId}/processed.jpg`;
 
-      // Upload processed exhibition image
-      input.onProgress?.("Uploading processed exhibition image...", 15);
+      // Upload processed JPEG exhibition image (max 4 MB)
+      input.onProgress?.("Uploading final JPEG photograph...", 35);
       const { error: procUploadErr } = await supabase.storage
         .from("submissions-public")
         .upload(processedPath, input.processedFile, {
-          contentType: input.processedFile.type || "image/jpeg",
+          contentType: "image/jpeg",
           upsert: false,
         });
 
       if (procUploadErr) {
-        throw new Error(`Processed image upload failed: ${procUploadErr.message}`);
+        throw new Error(
+          `Processed image upload failed: ${procUploadErr.message}`
+        );
       }
 
-      // Upload private RAW verification file (resumable TUS for > 6 MB)
-      input.onProgress?.("Uploading private RAW verification file...", 30);
-      try {
-        if (input.rawFile.size > 6 * 1024 * 1024) {
-          await uploadWithTus({
-            bucket: "submissions-raw-private",
-            objectPath: rawPath,
-            file: input.rawFile,
-            accessToken: session.access_token,
-            onProgress: (pct) => {
-              const scaled = 30 + Math.round(pct * 0.55);
-              input.onProgress?.(
-                `Uploading private RAW verification file (${pct}%)...`,
-                scaled
-              );
-            },
-          });
-        } else {
-          const { error: rawUploadErr } = await supabase.storage
-            .from("submissions-raw-private")
-            .upload(rawPath, input.rawFile, {
-              contentType: input.rawFile.type || "application/octet-stream",
-              upsert: false,
-            });
-          if (rawUploadErr) throw rawUploadErr;
-        }
-      } catch (err) {
-        // Clean up processed image if RAW upload fails
-        await supabase.storage.from("submissions-public").remove([processedPath]);
-        const msg = err instanceof Error ? err.message : "RAW upload failed";
-        throw new Error(`RAW verification file upload failed: ${msg}`);
-      }
-
-      // Insert submission record (database trigger validates age, division lock, quota, capture window & assigns entry_code)
-      input.onProgress?.("Recording official entry in database...", 90);
+      // Insert submission record (DB trigger validates window, age, track lock, quota & assigns entry_code)
+      input.onProgress?.("Recording official entry in database...", 75);
       const { data: createdSub, error: subErr } = await supabase
         .from("submissions")
         .insert({
@@ -660,19 +725,43 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
           title: input.entry.title,
           description: input.entry.description,
           capture_date: input.entry.captureDate,
+          capture_dates_extra: input.entry.captureDatesExtra || null,
           capture_location: input.entry.captureLocation,
+          sky_conditions: input.entry.skyConditions,
           district: input.profile.district,
+          most_popular_opt_in: input.entry.mostPopularOptIn,
           is_mobile_capture: input.entry.isMobileCapture,
           astroprocessor_opt_in: input.entry.astroprocessorOptIn,
+          raw_drive_url: input.entry.rawDriveUrl,
           camera_model: input.entry.cameraModel,
           optics_model: input.entry.opticsModel,
           focal_length_mm: input.entry.focalLengthMm,
           mount_tracker: input.entry.mountTracker || "Fixed Tripod",
+          guide_scope: input.entry.guideScope || null,
+          guide_camera: input.entry.guideCamera || null,
+          mobile_specs: input.entry.mobileSpecs || null,
           iso: input.entry.iso,
           shutter_exposure: input.entry.shutterExposure,
+          total_integration_time: input.entry.totalIntegrationTime,
           aperture_f: input.entry.apertureF,
+          is_stacked: input.entry.isStacked,
+          lights_count: input.entry.isStacked
+            ? input.entry.lightsCount || null
+            : null,
+          darks_count: input.entry.isStacked
+            ? input.entry.darksCount || null
+            : null,
+          biases_count: input.entry.isStacked
+            ? input.entry.biasesCount || null
+            : null,
+          flats_count: input.entry.isStacked
+            ? input.entry.flatsCount || null
+            : null,
+          dark_flats_count: input.entry.isStacked
+            ? input.entry.darkFlatsCount || null
+            : null,
           processing_software: input.entry.processingSoftware,
-          processing_notes: input.entry.processingNotes || null,
+          processing_notes: input.entry.processingNotes,
           ethics_original_ack: true,
           ethics_no_ai_ack: true,
           ethics_license_ack: true,
@@ -681,73 +770,205 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
         .single();
 
       if (subErr || !createdSub) {
-        await Promise.all([
-          supabase.storage.from("submissions-public").remove([processedPath]),
-          supabase.storage.from("submissions-raw-private").remove([rawPath]),
-        ]);
+        await supabase.storage
+          .from("submissions-public")
+          .remove([processedPath]);
         throw new Error(subErr?.message || "Failed to record submission.");
       }
 
-      // Insert submission file metadata rows
-      const { error: filesErr } = await supabase.from("submission_files").insert([
-        {
-          submission_id: createdSub.id,
-          file_kind: "PROCESSED",
-          storage_bucket: "submissions-public",
-          storage_path: processedPath,
-          mime_type: input.processedFile.type || "image/jpeg",
-          file_size_bytes: input.processedFile.size,
-        },
-        {
-          submission_id: createdSub.id,
-          file_kind: "RAW_VERIFICATION",
-          storage_bucket: "submissions-raw-private",
-          storage_path: rawPath,
-          mime_type: input.rawFile.type || "application/octet-stream",
-          file_size_bytes: input.rawFile.size,
-        },
-      ]);
+      // Insert processed image file metadata row
+      const { error: filesErr } = await supabase
+        .from("submission_files")
+        .insert([
+          {
+            submission_id: createdSub.id,
+            file_kind: "PROCESSED",
+            storage_bucket: "submissions-public",
+            storage_path: processedPath,
+            mime_type: "image/jpeg",
+            file_size_bytes: input.processedFile.size,
+            width_px: input.imageWidth || null,
+            height_px: input.imageHeight || null,
+          },
+        ]);
 
       if (filesErr) {
-        throw new Error(`Submission saved (${createdSub.entry_code}), but file metadata failed: ${filesErr.message}`);
+        throw new Error(
+          `Submission saved (${createdSub.entry_code}), but file metadata failed: ${filesErr.message}`
+        );
       }
 
       input.onProgress?.("Submission complete!", 100);
       await loadData(user);
 
-      return {
-        id: createdSub.id,
-        entryCode: createdSub.entry_code,
-        competitorId: createdSub.competitor_id,
-        photographerName: input.profile.fullName,
-        affiliation: input.profile.affiliation,
-        district: input.profile.district,
-        track: createdSub.track,
-        category: createdSub.category,
-        subjectTag: createdSub.subject_tag ?? "",
-        title: createdSub.title,
-        description: createdSub.description ?? "",
-        captureDate: createdSub.capture_date,
-        captureLocation: createdSub.capture_location,
-        isMobileCapture: createdSub.is_mobile_capture,
-        astroprocessorOptIn: createdSub.astroprocessor_opt_in,
-        imageUrl: getPublicUrl(processedPath),
-        rawStoragePath: rawPath,
-        rawFileName: input.rawFile.name,
-        cameraModel: createdSub.camera_model,
-        opticsModel: createdSub.optics_model,
-        focalLengthMm: createdSub.focal_length_mm ?? "",
-        mountTracker: createdSub.mount_tracker ?? "",
-        iso: createdSub.iso ?? "",
-        shutterExposure: createdSub.shutter_exposure,
-        apertureF: createdSub.aperture_f ?? "",
-        processingSoftware: createdSub.processing_software,
-        processingNotes: createdSub.processing_notes ?? "",
-        status: createdSub.status,
-        votes: 0,
-      };
+      return mapPrivateSubmission(
+        {
+          ...createdSub,
+          submission_files: [
+            {
+              file_kind: "PROCESSED",
+              storage_bucket: "submissions-public",
+              storage_path: processedPath,
+              width_px: input.imageWidth ?? null,
+              height_px: input.imageHeight ?? null,
+              file_size_bytes: input.processedFile.size,
+            },
+          ],
+        },
+        input.profile.fullName,
+        input.profile.affiliation
+      );
     },
-    [supabase, user, loadData]
+    [supabase, user, loadData, mapPrivateSubmission]
+  );
+
+  const updateEntry = useCallback(
+    async (
+      submissionId: string,
+      input: UpdateEntryInput
+    ): Promise<GallerySubmission> => {
+      if (!supabase || !user) {
+        throw new Error("Please sign in before updating an entry.");
+      }
+
+      input.onProgress?.("Updating competitor profile...", 10);
+
+      const { error: profileErr } = await supabase.from("competitors").upsert(
+        {
+          id: user.id,
+          full_name: input.profile.fullName,
+          date_of_birth: input.profile.dateOfBirth,
+          affiliation: input.profile.affiliation,
+          whatsapp_phone: input.profile.whatsappPhone,
+          email: user.email ?? "",
+          district: input.profile.district,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+
+      if (profileErr) {
+        throw new Error(
+          `Could not update competitor profile: ${profileErr.message}`
+        );
+      }
+
+      let newProcessedPath: string | null = null;
+      if (input.processedFile) {
+        input.onProgress?.("Uploading replacement JPEG photograph...", 35);
+        newProcessedPath = `${user.id}/${submissionId}/processed-${Date.now()}.jpg`;
+        const { error: uploadErr } = await supabase.storage
+          .from("submissions-public")
+          .upload(newProcessedPath, input.processedFile, {
+            contentType: "image/jpeg",
+            upsert: false,
+          });
+        if (uploadErr) {
+          throw new Error(
+            `Replacement image upload failed: ${uploadErr.message}`
+          );
+        }
+      }
+
+      input.onProgress?.("Saving updated submission details...", 75);
+      const { data: updatedSub, error: updateErr } = await supabase
+        .from("submissions")
+        .update({
+          category: input.entry.category,
+          subject_tag: input.entry.subjectTag,
+          title: input.entry.title,
+          description: input.entry.description,
+          capture_date: input.entry.captureDate,
+          capture_dates_extra: input.entry.captureDatesExtra || null,
+          capture_location: input.entry.captureLocation,
+          sky_conditions: input.entry.skyConditions,
+          district: input.profile.district,
+          most_popular_opt_in: input.entry.mostPopularOptIn,
+          is_mobile_capture: input.entry.isMobileCapture,
+          astroprocessor_opt_in: input.entry.astroprocessorOptIn,
+          raw_drive_url: input.entry.rawDriveUrl,
+          camera_model: input.entry.cameraModel,
+          optics_model: input.entry.opticsModel,
+          focal_length_mm: input.entry.focalLengthMm,
+          mount_tracker: input.entry.mountTracker || "Fixed Tripod",
+          guide_scope: input.entry.guideScope || null,
+          guide_camera: input.entry.guideCamera || null,
+          mobile_specs: input.entry.mobileSpecs || null,
+          iso: input.entry.iso,
+          shutter_exposure: input.entry.shutterExposure,
+          total_integration_time: input.entry.totalIntegrationTime,
+          aperture_f: input.entry.apertureF,
+          is_stacked: input.entry.isStacked,
+          lights_count: input.entry.isStacked
+            ? input.entry.lightsCount || null
+            : null,
+          darks_count: input.entry.isStacked
+            ? input.entry.darksCount || null
+            : null,
+          biases_count: input.entry.isStacked
+            ? input.entry.biasesCount || null
+            : null,
+          flats_count: input.entry.isStacked
+            ? input.entry.flatsCount || null
+            : null,
+          dark_flats_count: input.entry.isStacked
+            ? input.entry.darkFlatsCount || null
+            : null,
+          processing_software: input.entry.processingSoftware,
+          processing_notes: input.entry.processingNotes,
+          status: "PENDING_VERIFICATION",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", submissionId)
+        .eq("competitor_id", user.id)
+        .select(
+          "*, submission_files(file_kind, storage_path, storage_bucket, width_px, height_px, file_size_bytes)"
+        )
+        .single();
+
+      if (updateErr || !updatedSub) {
+        if (newProcessedPath) {
+          await supabase.storage
+            .from("submissions-public")
+            .remove([newProcessedPath]);
+        }
+        throw new Error(updateErr?.message || "Failed to update submission.");
+      }
+
+      if (newProcessedPath && input.processedFile) {
+        const { error: fileUpsertErr } = await supabase
+          .from("submission_files")
+          .upsert(
+            {
+              submission_id: submissionId,
+              file_kind: "PROCESSED",
+              storage_bucket: "submissions-public",
+              storage_path: newProcessedPath,
+              mime_type: "image/jpeg",
+              file_size_bytes: input.processedFile.size,
+              width_px: input.imageWidth || null,
+              height_px: input.imageHeight || null,
+            },
+            { onConflict: "submission_id,file_kind" }
+          );
+
+        if (fileUpsertErr) {
+          throw new Error(
+            `Updated details saved, but image metadata update failed: ${fileUpsertErr.message}`
+          );
+        }
+      }
+
+      input.onProgress?.("Changes saved!", 100);
+      await loadData(user);
+
+      return mapPrivateSubmission(
+        updatedSub as Record<string, unknown>,
+        input.profile.fullName,
+        input.profile.affiliation
+      );
+    },
+    [supabase, user, loadData, mapPrivateSubmission]
   );
 
   const withdrawSubmission = useCallback(
@@ -833,7 +1054,8 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
           technical_quality: mark.technicalQuality,
           processing_skill: mark.processingSkill,
           composition_aesthetics: mark.compositionAesthetics,
-          difficulty_execution: mark.difficultyExecution,
+          scientific_value: mark.scientificValue,
+          workflow_authenticity: mark.workflowAuthenticity,
           comments: mark.comments || null,
           updated_at: new Date().toISOString(),
         },
@@ -886,13 +1108,13 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
     [supabase, user, loadData]
   );
 
-  const setResultsPublished = useCallback(
-    async (published: boolean) => {
+  const setPhaseOverride = useCallback(
+    async (phase: CompetitionPhase | null) => {
       if (!supabase || !user) return;
       const { error } = await supabase
         .from("competition_settings")
         .update({
-          phase_override: published ? "RESULTS_PUBLISHED" : null,
+          phase_override: phase,
           updated_at: new Date().toISOString(),
         })
         .eq("id", 1);
@@ -900,6 +1122,13 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
       await loadData(user);
     },
     [supabase, user, loadData]
+  );
+
+  const setResultsPublished = useCallback(
+    async (published: boolean) => {
+      await setPhaseOverride(published ? "RESULTS_PUBLISHED" : null);
+    },
+    [setPhaseOverride]
   );
 
   const getPrivateRawSignedUrl = useCallback(
@@ -932,11 +1161,10 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
       votedIds,
       phaseOverride,
       resultsPublished,
-      drawerOpen,
-      setDrawerOpen,
       refreshData,
       signOut,
       submitEntry,
+      updateEntry,
       withdrawSubmission,
       moderateSubmission,
       toggleVote,
@@ -944,8 +1172,10 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
       addAnnouncement,
       updateWebinar,
       setResultsPublished,
+      setPhaseOverride,
       getPrivateRawSignedUrl,
       getMyQuota,
+      getCategoryQuotas,
     }),
     [
       user,
@@ -964,10 +1194,10 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
       votedIds,
       phaseOverride,
       resultsPublished,
-      drawerOpen,
       refreshData,
       signOut,
       submitEntry,
+      updateEntry,
       withdrawSubmission,
       moderateSubmission,
       toggleVote,
@@ -975,8 +1205,10 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
       addAnnouncement,
       updateWebinar,
       setResultsPublished,
+      setPhaseOverride,
       getPrivateRawSignedUrl,
       getMyQuota,
+      getCategoryQuotas,
     ]
   );
 
@@ -985,7 +1217,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function useLumina() {
+export function useLumina(): LuminaContextValue {
   const ctx = useContext(LuminaContext);
   if (!ctx) {
     throw new Error("useLumina must be used inside LuminaProvider");
