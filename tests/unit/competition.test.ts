@@ -14,10 +14,10 @@ import {
 } from "../../src/lib/competition/validation";
 import { buildWebinarIcs } from "../../src/lib/ics";
 
-describe("Lumina '26 Phase State Machine (Asia/Colombo)", () => {
-  it("resolves PRE_LAUNCH on Dec 13, 2026 before Dec 14 opening", () => {
+describe("Lumina '26 Site Modes (Asia/Colombo)", () => {
+  it("resolves PRE_SUBMISSION on Dec 13, 2026 before Dec 14 opening", () => {
     const info = getCompetitionPhase(new Date("2026-12-13T12:00:00+05:30"));
-    expect(info.phase).toBe("PRE_LAUNCH");
+    expect(info.phase).toBe("PRE_SUBMISSION");
     expect(info.submissionsAccepting).toBe(false);
   });
 
@@ -28,21 +28,31 @@ describe("Lumina '26 Phase State Machine (Asia/Colombo)", () => {
     expect(info.isUrgent).toBe(false);
   });
 
-  it("resolves CLOSING_SOON between Dec 27 and Dec 31, 2026", () => {
+  it("resolves urgent SUBMISSIONS_OPEN between Dec 27 and Dec 31, 2026", () => {
     const info = getCompetitionPhase(new Date("2026-12-29T10:00:00+05:30"));
-    expect(info.phase).toBe("CLOSING_SOON");
+    expect(info.phase).toBe("SUBMISSIONS_OPEN");
     expect(info.isUrgent).toBe(true);
     expect(info.submissionsAccepting).toBe(true);
   });
 
-  it("resolves VOTING_AND_JUDGING on Jan 6, 2027", () => {
+  it("resolves SUBMISSIONS_CLOSED on Jan 6, 2027", () => {
     const info = getCompetitionPhase(new Date("2027-01-06T10:00:00+05:30"));
-    expect(info.phase).toBe("VOTING_AND_JUDGING");
+    expect(info.phase).toBe("SUBMISSIONS_CLOSED");
     expect(info.submissionsAccepting).toBe(false);
-    expect(info.votingActive).toBe(true);
+    expect(info.isArchive).toBe(false);
   });
 
-  it("supports phase override for testing mode", () => {
+  it("resolves ARCHIVE mode cleanly", () => {
+    const info = getCompetitionPhase(
+      new Date("2026-12-15T12:00:00+05:30"),
+      "ARCHIVE"
+    );
+    expect(info.phase).toBe("ARCHIVE");
+    expect(info.submissionsAccepting).toBe(false);
+    expect(info.isArchive).toBe(true);
+  });
+
+  it("supports admin site mode override", () => {
     const info = getCompetitionPhase(
       new Date("2026-12-13T12:00:00+05:30"),
       "SUBMISSIONS_OPEN"

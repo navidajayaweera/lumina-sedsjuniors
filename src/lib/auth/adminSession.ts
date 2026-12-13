@@ -9,7 +9,7 @@ const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 
 interface CookiePayload {
   email: string;
-  role: "admin" | "judge";
+  role: "admin";
   userId?: string;
   exp: number;
 }
@@ -17,7 +17,7 @@ interface CookiePayload {
 export interface VerifiedAdminSession {
   authenticated: true;
   email: string;
-  role: "admin" | "judge";
+  role: "admin";
   userId?: string;
   mode: "cookie" | "supabase";
 }
@@ -41,7 +41,6 @@ export function timingSafeEqualStr(a: string, b: string): boolean {
   const bufA = Buffer.from(a, "utf8");
   const bufB = Buffer.from(b, "utf8");
   if (bufA.length !== bufB.length) {
-    // Compare against self to keep constant time, then return false
     crypto.timingSafeEqual(bufA, bufA);
     return false;
   }
@@ -50,7 +49,6 @@ export function timingSafeEqualStr(a: string, b: string): boolean {
 
 export function createAdminSessionToken(params: {
   email: string;
-  role: "admin" | "judge";
   userId?: string;
 }): string | null {
   const secret = getSigningSecret();
@@ -58,7 +56,7 @@ export function createAdminSessionToken(params: {
 
   const payload: CookiePayload = {
     email: params.email,
-    role: params.role,
+    role: "admin",
     userId: params.userId,
     exp: Date.now() + SESSION_TTL_MS,
   };
@@ -88,7 +86,7 @@ export function verifyAdminSessionToken(token: string): CookiePayload | null {
     if (
       !parsed ||
       typeof parsed.email !== "string" ||
-      (parsed.role !== "admin" && parsed.role !== "judge") ||
+      parsed.role !== "admin" ||
       typeof parsed.exp !== "number" ||
       parsed.exp < Date.now()
     ) {
@@ -103,7 +101,6 @@ export function verifyAdminSessionToken(token: string): CookiePayload | null {
 export async function getVerifiedAdminSession(): Promise<
   VerifiedAdminSession | { authenticated: false }
 > {
-  // 1. Check signed HttpOnly admin cookie
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
   if (token) {
@@ -112,14 +109,13 @@ export async function getVerifiedAdminSession(): Promise<
       return {
         authenticated: true,
         email: payload.email,
-        role: payload.role,
+        role: "admin",
         userId: payload.userId,
         mode: "cookie",
       };
     }
   }
 
-  // 2. Fall back to authenticated Supabase user with admin/judge role
   const supabase = await createServerSupabaseClient();
   if (!supabase) return { authenticated: false };
 
@@ -137,11 +133,11 @@ export async function getVerifiedAdminSession(): Promise<
     .maybeSingle();
 
   const role = roleRow?.role as AppRole | undefined;
-  if (role === "admin" || role === "judge") {
+  if (role === "admin") {
     return {
       authenticated: true,
       email: user.email ?? "admin",
-      role,
+      role: "admin",
       userId: user.id,
       mode: "supabase",
     };

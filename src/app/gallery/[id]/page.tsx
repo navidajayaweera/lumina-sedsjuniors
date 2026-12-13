@@ -90,7 +90,7 @@ export default async function GalleryEntryPage({
           />
         </div>
 
-        <aside className="card-spotlight-hover rounded-3xl p-7 lg:col-span-4">
+        <aside className="glass rounded-3xl p-7 lg:col-span-4">
           <p className="font-mono text-xs tabular-nums text-blue-300">
             {entry.entry_code}
           </p>

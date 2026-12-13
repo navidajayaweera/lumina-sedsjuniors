@@ -114,13 +114,3 @@ export interface SpeakerItem {
   bio: string;
   topics: string[];
 }
-
-export interface JudgeMark {
-  submissionId: string;
-  technicalQuality: number;
-  processingSkill: number;
-  compositionAesthetics: number;
-  scientificValue: number;
-  workflowAuthenticity: number;
-  comments: string;
-}

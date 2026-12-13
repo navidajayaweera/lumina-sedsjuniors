@@ -18,13 +18,12 @@ import {
   type SubmissionCategory,
   type SubmissionStatus,
 } from "../competition/constants";
-import type { CompetitionPhase } from "../competition/phase";
+import { normalizeSiteMode, type SiteMode } from "../competition/phase";
 import type {
   AnnouncementItem,
   AppRole,
   CompetitorProfile,
   GallerySubmission,
-  JudgeMark,
   SpeakerItem,
   WebinarItem,
 } from "./types";
@@ -117,14 +116,11 @@ interface LuminaContextValue {
   competitorProfile: CompetitorProfile | null;
   submissions: GallerySubmission[];
   mySubmissions: GallerySubmission[];
-  allSubmissions: GallerySubmission[];
   announcements: AnnouncementItem[];
   webinars: WebinarItem[];
   speakers: SpeakerItem[];
-  judgeMarks: Record<string, JudgeMark>;
   votedIds: string[];
-  phaseOverride: CompetitionPhase | null;
-  resultsPublished: boolean;
+  phaseOverride: SiteMode | null;
   refreshData: () => Promise<void>;
   signOut: () => Promise<void>;
   submitEntry: (input: SubmitEntryInput) => Promise<GallerySubmission>;
@@ -133,22 +129,9 @@ interface LuminaContextValue {
     input: UpdateEntryInput
   ) => Promise<GallerySubmission>;
   withdrawSubmission: (id: string) => Promise<void>;
-  moderateSubmission: (
-    id: string,
-    status: SubmissionStatus,
-    note?: string
-  ) => Promise<void>;
   toggleVote: (
     id: string
   ) => Promise<{ ok: boolean; requiresAuth?: boolean; error?: string }>;
-  saveJudgeMark: (mark: JudgeMark) => Promise<void>;
-  addAnnouncement: (
-    item: Omit<AnnouncementItem, "id" | "publishedAt">
-  ) => Promise<void>;
-  updateWebinar: (id: string, patch: Partial<WebinarItem>) => Promise<void>;
-  setResultsPublished: (published: boolean) => Promise<void>;
-  setPhaseOverride: (phase: CompetitionPhase | null) => Promise<void>;
-  getPrivateRawSignedUrl: (storagePath: string) => Promise<string | null>;
   getMyQuota: (
     track: CompetitionTrack,
     category?: SubmissionCategory,
@@ -191,24 +174,17 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
     useState<CompetitorProfile | null>(null);
   const [submissions, setSubmissions] = useState<GallerySubmission[]>([]);
   const [mySubmissions, setMySubmissions] = useState<GallerySubmission[]>([]);
-  const [allSubmissions, setAllSubmissions] = useState<GallerySubmission[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [webinars, setWebinars] = useState<WebinarItem[]>([]);
   const [speakers, setSpeakers] = useState<SpeakerItem[]>([]);
-  const [judgeMarks, setJudgeMarks] = useState<Record<string, JudgeMark>>({});
   const [votedIds, setVotedIds] = useState<string[]>([]);
-  const [phaseOverride, setPhaseOverrideState] =
-    useState<CompetitionPhase | null>(null);
-
-  const resultsPublished = phaseOverride === "RESULTS_PUBLISHED";
+  const [phaseOverride, setPhaseOverrideState] = useState<SiteMode | null>(null);
 
   const mapPrivateSubmission = useCallback(
     (
       row: Record<string, unknown>,
       compName: string,
-      compAff: string,
-      compEmail?: string,
-      compPhone?: string
+      compAff: string
     ): GallerySubmission => {
       const files =
         (row.submission_files as
@@ -230,8 +206,6 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
         entryCode: String(row.entry_code),
         competitorId: String(row.competitor_id),
         photographerName: compName,
-        photographerEmail: compEmail,
-        photographerPhone: compPhone,
         affiliation: compAff,
         district: String(row.district ?? ""),
         track: row.track as CompetitionTrack,
@@ -295,7 +269,6 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
 
       setDataLoading(true);
       try {
-        // 1. Public tables & safe public exhibition view
         const [settingsRes, galleryRes, annRes, webRes, spkRes] =
           await Promise.all([
             supabase
@@ -327,7 +300,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
         setSchemaReady(true);
 
         setPhaseOverrideState(
-          (settingsRes.data?.phase_override as CompetitionPhase | null) ?? null
+          normalizeSiteMode(settingsRes.data?.phase_override ?? null)
         );
 
         const speakerList: SpeakerItem[] = (spkRes.data ?? []).map((row) => ({
@@ -426,13 +399,10 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
           }))
         );
 
-        // 2. Authenticated user state
         if (!currentUser) {
           setUserRole("competitor");
           setCompetitorProfile(null);
           setMySubmissions([]);
-          setAllSubmissions([]);
-          setJudgeMarks({});
           setVotedIds([]);
           return;
         }
@@ -490,60 +460,6 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
             )
           )
         );
-
-        // 3. Committee (Admin / Judge) full submissions & judge marks
-        if (role === "admin" || role === "judge") {
-          const [allSubsRes, marksRes] = await Promise.all([
-            supabase
-              .from("submissions")
-              .select(
-                "*, competitors(full_name, email, whatsapp_phone, affiliation), submission_files(file_kind, storage_path, storage_bucket, width_px, height_px, file_size_bytes)"
-              )
-              .order("created_at", { ascending: false }),
-            supabase
-              .from("judge_scores")
-              .select("*")
-              .eq("judge_id", currentUser.id),
-          ]);
-
-          setAllSubmissions(
-            (allSubsRes.data ?? []).map((row) => {
-              const comp = row.competitors as
-                | {
-                    full_name?: string;
-                    email?: string;
-                    whatsapp_phone?: string;
-                    affiliation?: string;
-                  }
-                | null
-                | undefined;
-              return mapPrivateSubmission(
-                row as Record<string, unknown>,
-                comp?.full_name ?? "Competitor",
-                comp?.affiliation ?? "",
-                comp?.email ?? "",
-                comp?.whatsapp_phone ?? ""
-              );
-            })
-          );
-
-          const marksMap: Record<string, JudgeMark> = {};
-          for (const m of marksRes.data ?? []) {
-            marksMap[m.submission_id] = {
-              submissionId: m.submission_id,
-              technicalQuality: Number(m.technical_quality ?? 0),
-              processingSkill: Number(m.processing_skill ?? 0),
-              compositionAesthetics: Number(m.composition_aesthetics ?? 0),
-              scientificValue: Number(m.scientific_value ?? 0),
-              workflowAuthenticity: Number(m.workflow_authenticity ?? 0),
-              comments: m.comments ?? "",
-            };
-          }
-          setJudgeMarks(marksMap);
-        } else {
-          setAllSubmissions([]);
-          setJudgeMarks({});
-        }
       } finally {
         setDataLoading(false);
       }
@@ -696,7 +612,6 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
       const submissionId = crypto.randomUUID();
       const processedPath = `${user.id}/${submissionId}/processed.jpg`;
 
-      // Upload processed JPEG exhibition image (max 4 MB)
       input.onProgress?.("Uploading final JPEG photograph...", 35);
       const { error: procUploadErr } = await supabase.storage
         .from("submissions-public")
@@ -711,7 +626,6 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
         );
       }
 
-      // Insert submission record (DB trigger validates window, age, track lock, quota & assigns entry_code)
       input.onProgress?.("Recording official entry in database...", 75);
       const { data: createdSub, error: subErr } = await supabase
         .from("submissions")
@@ -776,7 +690,6 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
         throw new Error(subErr?.message || "Failed to record submission.");
       }
 
-      // Insert processed image file metadata row
       const { error: filesErr } = await supabase
         .from("submission_files")
         .insert([
@@ -988,33 +901,6 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
     [supabase, user, loadData]
   );
 
-  const moderateSubmission = useCallback(
-    async (id: string, status: SubmissionStatus, note?: string) => {
-      if (!supabase || !user) return;
-      const { error } = await supabase
-        .from("submissions")
-        .update({
-          status,
-          moderation_note: note ?? null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", id);
-
-      if (error) throw new Error(error.message);
-
-      await supabase.from("audit_logs").insert({
-        actor_id: user.id,
-        action: `MODERATE_${status}`,
-        entity_type: "submission",
-        entity_id: id,
-        metadata: { moderation_note: note ?? null },
-      });
-
-      await loadData(user);
-    },
-    [supabase, user, loadData]
-  );
-
   const toggleVote = useCallback(
     async (
       id: string
@@ -1044,105 +930,6 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
     [supabase, user, votedIds, loadData]
   );
 
-  const saveJudgeMark = useCallback(
-    async (mark: JudgeMark) => {
-      if (!supabase || !user) return;
-      const { error } = await supabase.from("judge_scores").upsert(
-        {
-          submission_id: mark.submissionId,
-          judge_id: user.id,
-          technical_quality: mark.technicalQuality,
-          processing_skill: mark.processingSkill,
-          composition_aesthetics: mark.compositionAesthetics,
-          scientific_value: mark.scientificValue,
-          workflow_authenticity: mark.workflowAuthenticity,
-          comments: mark.comments || null,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "submission_id,judge_id" }
-      );
-      if (error) throw new Error(error.message);
-      await loadData(user);
-    },
-    [supabase, user, loadData]
-  );
-
-  const addAnnouncement = useCallback(
-    async (item: Omit<AnnouncementItem, "id" | "publishedAt">) => {
-      if (!supabase || !user) return;
-      const { error } = await supabase.from("announcements").insert({
-        title: item.title,
-        body: item.body,
-        tag: item.tag,
-        is_pinned: item.isPinned,
-        cta_label: item.ctaLabel ?? null,
-        cta_href: item.ctaHref ?? null,
-        created_by: user.id,
-      });
-      if (error) throw new Error(error.message);
-      await loadData(user);
-    },
-    [supabase, user, loadData]
-  );
-
-  const updateWebinar = useCallback(
-    async (id: string, patch: Partial<WebinarItem>) => {
-      if (!supabase || !user) return;
-      const dbPatch: Record<string, unknown> = {};
-      if (patch.status !== undefined) dbPatch.status = patch.status;
-      if (patch.zoomUrl !== undefined) dbPatch.zoom_url = patch.zoomUrl || null;
-      if (patch.youtubeReplayUrl !== undefined)
-        dbPatch.youtube_replay_url = patch.youtubeReplayUrl || null;
-      if (patch.scheduledStart !== undefined)
-        dbPatch.scheduled_start = patch.scheduledStart || null;
-      if (patch.scheduledEnd !== undefined)
-        dbPatch.scheduled_end = patch.scheduledEnd || null;
-
-      const { error } = await supabase
-        .from("webinars")
-        .update(dbPatch)
-        .eq("id", id);
-      if (error) throw new Error(error.message);
-      await loadData(user);
-    },
-    [supabase, user, loadData]
-  );
-
-  const setPhaseOverride = useCallback(
-    async (phase: CompetitionPhase | null) => {
-      if (!supabase || !user) return;
-      const { error } = await supabase
-        .from("competition_settings")
-        .update({
-          phase_override: phase,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", 1);
-      if (error) throw new Error(error.message);
-      await loadData(user);
-    },
-    [supabase, user, loadData]
-  );
-
-  const setResultsPublished = useCallback(
-    async (published: boolean) => {
-      await setPhaseOverride(published ? "RESULTS_PUBLISHED" : null);
-    },
-    [setPhaseOverride]
-  );
-
-  const getPrivateRawSignedUrl = useCallback(
-    async (storagePath: string): Promise<string | null> => {
-      if (!supabase || !storagePath) return null;
-      const { data, error } = await supabase.storage
-        .from("submissions-raw-private")
-        .createSignedUrl(storagePath, 300);
-      if (error || !data?.signedUrl) return null;
-      return data.signedUrl;
-    },
-    [supabase]
-  );
-
   const value = useMemo<LuminaContextValue>(
     () => ({
       user,
@@ -1153,27 +940,17 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
       competitorProfile,
       submissions,
       mySubmissions,
-      allSubmissions,
       announcements,
       webinars,
       speakers,
-      judgeMarks,
       votedIds,
       phaseOverride,
-      resultsPublished,
       refreshData,
       signOut,
       submitEntry,
       updateEntry,
       withdrawSubmission,
-      moderateSubmission,
       toggleVote,
-      saveJudgeMark,
-      addAnnouncement,
-      updateWebinar,
-      setResultsPublished,
-      setPhaseOverride,
-      getPrivateRawSignedUrl,
       getMyQuota,
       getCategoryQuotas,
     }),
@@ -1186,27 +963,17 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
       competitorProfile,
       submissions,
       mySubmissions,
-      allSubmissions,
       announcements,
       webinars,
       speakers,
-      judgeMarks,
       votedIds,
       phaseOverride,
-      resultsPublished,
       refreshData,
       signOut,
       submitEntry,
       updateEntry,
       withdrawSubmission,
-      moderateSubmission,
       toggleVote,
-      saveJudgeMark,
-      addAnnouncement,
-      updateWebinar,
-      setResultsPublished,
-      setPhaseOverride,
-      getPrivateRawSignedUrl,
       getMyQuota,
       getCategoryQuotas,
     ]

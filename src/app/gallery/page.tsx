@@ -68,7 +68,7 @@ export default function GalleryPage() {
           className="hero-aurora pointer-events-none absolute inset-x-0 top-0 h-[360px] opacity-55"
         />
 
-        <FadeIn className="relative mx-auto flex max-w-[1280px] flex-col items-center justify-between gap-6 text-center lg:flex-row lg:text-left">
+        <FadeIn immediate className="relative mx-auto flex max-w-[1280px] flex-col items-center justify-between gap-6 text-center lg:flex-row lg:text-left">
           <div>
             <h1 className="text-4xl font-bold tracking-[-0.03em] text-white sm:text-5xl">
               Submission <span className="text-[#7E98B8]">Gallery</span>
@@ -181,7 +181,7 @@ export default function GalleryPage() {
             Loading verified submissions...
           </div>
         ) : visibleEntries.length === 0 ? (
-          <div className="card-spotlight-hover mt-10 rounded-3xl p-14 text-center">
+          <div className="glass mt-10 rounded-3xl p-14 text-center transition-colors duration-300 hover:border-blue-300/25">
             <Images className="mx-auto h-9 w-9 text-blue-300/80" />
             <h2 className="mt-4 text-lg font-semibold text-white">
               {submissions.length === 0
@@ -209,7 +209,7 @@ export default function GalleryPage() {
               const voted = votedIds.includes(entry.id);
               return (
                 <FadeIn key={entry.id}>
-                  <article className="card-spotlight-hover card-spotlight-soft group rounded-3xl p-2.5">
+                  <article className="glass-subtle group rounded-3xl p-2.5 transition-colors duration-300 hover:border-blue-300/25">
                     <button
                       type="button"
                       onClick={() => setSelected(entry)}
@@ -220,7 +220,7 @@ export default function GalleryPage() {
                           src={entry.imageUrl}
                           alt={entry.title}
                           loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.015]"
                         />
                         {entry.awardLabel && mode === "WINNERS" && (
                           <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-amber-300 backdrop-blur-md">

@@ -6,8 +6,8 @@ import type {
   SubmissionCategory,
   SubmissionStatus,
 } from "@/lib/competition/constants";
-import type { CompetitionPhase } from "@/lib/competition/phase";
-import type { GallerySubmission, JudgeMark } from "@/lib/data/types";
+import { normalizeSiteMode, type SiteMode } from "@/lib/competition/phase";
+import type { GallerySubmission } from "@/lib/data/types";
 
 function getPublicUrl(path: string | null | undefined): string {
   if (!path) return "";
@@ -31,7 +31,7 @@ export async function GET() {
     );
   }
 
-  const [subsRes, settingsRes, annRes, webRes, marksRes] = await Promise.all([
+  const [subsRes, settingsRes] = await Promise.all([
     adminClient
       .from("submissions")
       .select(
@@ -40,19 +40,9 @@ export async function GET() {
       .order("created_at", { ascending: false }),
     adminClient
       .from("competition_settings")
-      .select("*")
+      .select("phase_override")
       .eq("id", 1)
       .maybeSingle(),
-    adminClient
-      .from("announcements")
-      .select("*")
-      .order("is_pinned", { ascending: false })
-      .order("published_at", { ascending: false }),
-    adminClient
-      .from("webinars")
-      .select("*")
-      .order("display_order", { ascending: true }),
-    adminClient.from("judge_scores").select("*"),
   ]);
 
   if (subsRes.error) {
@@ -148,22 +138,6 @@ export async function GET() {
     };
   });
 
-  const judgeMarks: Record<string, JudgeMark> = {};
-  for (const m of marksRes.data ?? []) {
-    if (session.userId && m.judge_id !== session.userId && session.role !== "admin") {
-      continue;
-    }
-    judgeMarks[m.submission_id] = {
-      submissionId: m.submission_id,
-      technicalQuality: Number(m.technical_quality ?? 0),
-      processingSkill: Number(m.processing_skill ?? 0),
-      compositionAesthetics: Number(m.composition_aesthetics ?? 0),
-      scientificValue: Number(m.scientific_value ?? 0),
-      workflowAuthenticity: Number(m.workflow_authenticity ?? 0),
-      comments: m.comments ?? "",
-    };
-  }
-
   return NextResponse.json({
     session: {
       email: session.email,
@@ -171,32 +145,7 @@ export async function GET() {
       mode: session.mode,
     },
     submissions,
-    judgeMarks,
-    phaseOverride:
-      (settingsRes.data?.phase_override as CompetitionPhase | null) ?? null,
-    announcements: (annRes.data ?? []).map((a) => ({
-      id: a.id,
-      title: a.title,
-      body: a.body,
-      tag: a.tag,
-      isPinned: Boolean(a.is_pinned),
-      ctaLabel: a.cta_label ?? undefined,
-      ctaHref: a.cta_href ?? undefined,
-      publishedAt: String(a.published_at ?? "").slice(0, 10),
-    })),
-    webinars: (webRes.data ?? []).map((w) => ({
-      id: w.id,
-      moduleCode: w.module_code,
-      title: w.title,
-      description: w.description,
-      scheduledStart: w.scheduled_start ?? null,
-      scheduledEnd: w.scheduled_end ?? null,
-      status: w.status,
-      zoomUrl: w.zoom_url ?? null,
-      youtubeReplayUrl: w.youtube_replay_url ?? null,
-      speakerNames: [],
-      displayOrder: w.display_order ?? 0,
-    })),
+    siteMode: normalizeSiteMode(settingsRes.data?.phase_override ?? null),
   });
 }
 
@@ -227,9 +176,6 @@ export async function PATCH(request: Request) {
   const action = String(body.action ?? "");
 
   if (action === "moderate") {
-    if (session.role !== "admin") {
-      return NextResponse.json({ error: "Admin role required." }, { status: 403 });
-    }
     const id = String(body.id ?? "");
     const status = String(body.status ?? "") as SubmissionStatus;
     const note = typeof body.note === "string" ? body.note.trim() : null;
@@ -272,102 +218,28 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  if (action === "score") {
-    const mark = body.mark as JudgeMark | undefined;
-    if (!mark?.submissionId) {
-      return NextResponse.json(
-        { error: "Missing marksheet payload." },
-        { status: 400 }
-      );
-    }
-
-    let judgeId = session.userId;
-    if (!judgeId) {
-      // Find any registered admin/judge user in auth to attach the score cleanly
-      const { data: staffRole } = await adminClient
-        .from("user_roles")
-        .select("user_id")
-        .in("role", ["admin", "judge"])
-        .limit(1)
-        .maybeSingle();
-      judgeId = staffRole?.user_id;
-    }
-
-    if (!judgeId) {
-      const { data: usersPage } = await adminClient.auth.admin.listUsers({
-        page: 1,
-        perPage: 1,
-      });
-      judgeId = usersPage?.users?.[0]?.id;
-    }
-
-    if (!judgeId) {
-      return NextResponse.json(
-        {
-          error:
-            "At least one Supabase Auth account must exist to save a judge marksheet.",
-        },
-        { status: 400 }
-      );
-    }
-
-    const { error } = await adminClient.from("judge_scores").upsert(
-      {
-        submission_id: mark.submissionId,
-        judge_id: judgeId,
-        technical_quality: Math.min(25, Math.max(0, Number(mark.technicalQuality))),
-        processing_skill: Math.min(25, Math.max(0, Number(mark.processingSkill))),
-        composition_aesthetics: Math.min(
-          20,
-          Math.max(0, Number(mark.compositionAesthetics))
-        ),
-        scientific_value: Math.min(15, Math.max(0, Number(mark.scientificValue))),
-        workflow_authenticity: Math.min(
-          15,
-          Math.max(0, Number(mark.workflowAuthenticity))
-        ),
-        comments: mark.comments?.trim() || null,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "submission_id,judge_id" }
-    );
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
-    return NextResponse.json({ ok: true });
-  }
-
-  if (action === "phase") {
-    if (session.role !== "admin") {
-      return NextResponse.json({ error: "Admin role required." }, { status: 403 });
-    }
-
-    const rawPhase = body.phaseOverride;
-    const validPhases: (CompetitionPhase | null)[] = [
+  if (action === "mode") {
+    const rawMode = body.siteMode;
+    const validModes: (SiteMode | null)[] = [
       null,
-      "PRE_LAUNCH",
+      "PRE_SUBMISSION",
       "SUBMISSIONS_OPEN",
-      "CLOSING_SOON",
-      "VOTING_AND_JUDGING",
-      "RESULTS_AWAITING",
-      "RESULTS_PUBLISHED",
-      "ARCHIVED",
+      "SUBMISSIONS_CLOSED",
+      "ARCHIVE",
     ];
-    const phaseOverride =
-      rawPhase === null || rawPhase === "" ? null : (String(rawPhase) as CompetitionPhase);
-    if (!validPhases.includes(phaseOverride)) {
-      return NextResponse.json(
-        { error: "Invalid competition phase." },
-        { status: 400 }
-      );
+    const siteMode =
+      rawMode === null || rawMode === ""
+        ? null
+        : (String(rawMode) as SiteMode);
+
+    if (!validModes.includes(siteMode)) {
+      return NextResponse.json({ error: "Invalid site mode." }, { status: 400 });
     }
 
     const { error } = await adminClient
       .from("competition_settings")
       .update({
-        phase_override: phaseOverride,
+        phase_override: siteMode,
         updated_at: new Date().toISOString(),
       })
       .eq("id", 1);
@@ -376,61 +248,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ ok: true, phaseOverride });
-  }
-
-  if (action === "announcement") {
-    if (session.role !== "admin") {
-      return NextResponse.json({ error: "Admin role required." }, { status: 403 });
-    }
-    const title = String(body.title ?? "").trim();
-    const content = String(body.body ?? "").trim();
-    const tag = String(body.tag ?? "SUBMISSIONS");
-    if (!title || !content) {
-      return NextResponse.json(
-        { error: "Title and body are required." },
-        { status: 400 }
-      );
-    }
-
-    const { error } = await adminClient.from("announcements").insert({
-      title,
-      body: content,
-      tag,
-      is_pinned: Boolean(body.isPinned),
-      cta_label: typeof body.ctaLabel === "string" ? body.ctaLabel : null,
-      cta_href: typeof body.ctaHref === "string" ? body.ctaHref : null,
-      created_by: session.userId ?? null,
-    });
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-    return NextResponse.json({ ok: true });
-  }
-
-  if (action === "webinar") {
-    if (session.role !== "admin") {
-      return NextResponse.json({ error: "Admin role required." }, { status: 403 });
-    }
-    const id = String(body.id ?? "");
-    const patch = (body.patch ?? {}) as Record<string, unknown>;
-    const dbPatch: Record<string, unknown> = {};
-    if (patch.status !== undefined) dbPatch.status = patch.status;
-    if (patch.zoomUrl !== undefined) dbPatch.zoom_url = patch.zoomUrl || null;
-    if (patch.youtubeReplayUrl !== undefined) {
-      dbPatch.youtube_replay_url = patch.youtubeReplayUrl || null;
-    }
-
-    const { error } = await adminClient
-      .from("webinars")
-      .update(dbPatch)
-      .eq("id", id);
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, siteMode });
   }
 
   if (action === "raw_url") {

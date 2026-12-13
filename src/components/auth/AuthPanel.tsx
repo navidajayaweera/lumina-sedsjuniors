@@ -104,7 +104,7 @@ export function AuthPanel({
   };
 
   return (
-    <div className="card-spotlight-hover mx-auto w-full max-w-md rounded-3xl p-7 sm:p-9">
+    <div className="glass mx-auto w-full max-w-md rounded-3xl p-7 transition-colors duration-300 hover:border-blue-300/25 sm:p-9">
       <div className="text-center">
         <h2 className="text-2xl font-bold tracking-[-0.02em] text-white">
           {title}

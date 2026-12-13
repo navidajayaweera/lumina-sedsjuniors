@@ -4,8 +4,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  Archive,
   Award,
-  Check,
   CheckCircle2,
   Clock,
   Download,
@@ -17,25 +17,23 @@ import {
   LogOut,
   RefreshCw,
   Search,
-  ShieldCheck,
+  ShieldAlert,
   Sliders,
+  UploadCloud,
   X,
 } from "lucide-react";
 import {
-  JUDGING_RUBRIC,
   OPEN_CATEGORIES,
   type SubmissionStatus,
 } from "@/lib/competition/constants";
-import type { CompetitionPhase } from "@/lib/competition/phase";
-import type {
-  AnnouncementItem,
-  GallerySubmission,
-  JudgeMark,
-  WebinarItem,
-} from "@/lib/data/types";
+import type { SiteMode } from "@/lib/competition/phase";
+import type { GallerySubmission } from "@/lib/data/types";
 import { useLumina } from "@/lib/data/store";
+import { FadeIn } from "@/components/motion/MotionPrimitives";
 
-type AdminTab = "MODERATION" | "JUDGING" | "CONTROLS";
+const ADMIN_OVERRIDE_STORAGE_KEY = "lumina_admin_validation_override";
+
+type AdminTab = "SUBMISSIONS" | "MODE";
 type QueueFilter =
   | "PENDING_VERIFICATION"
   | "ALL"
@@ -46,27 +44,48 @@ type QueueFilter =
 
 interface AdminSessionInfo {
   email: string;
-  role: "admin" | "judge";
+  role: "admin";
   mode: "cookie" | "supabase";
 }
 
-const PHASE_OPTIONS: { value: "" | CompetitionPhase; label: string; hint: string }[] = [
-  { value: "", label: "Auto (Live Schedule)", hint: "Follows official Dec 14 – Dec 31 schedule automatically" },
-  { value: "PRE_LAUNCH", label: "Pre-Launch", hint: "Before submissions open" },
-  { value: "SUBMISSIONS_OPEN", label: "Submissions Open (Test Mode)", hint: "Allows creating & editing submissions right now" },
-  { value: "CLOSING_SOON", label: "Closing Soon", hint: "Final submission window warning + accepts entries" },
-  { value: "VOTING_AND_JUDGING", label: "Voting & Judging", hint: "Locks submissions, enables public voting period" },
-  { value: "RESULTS_AWAITING", label: "Results Awaiting", hint: "Evaluation complete, awaiting announcement" },
-  { value: "RESULTS_PUBLISHED", label: "Results Published", hint: "Displays published awards & winners in gallery" },
-  { value: "ARCHIVED", label: "Archived", hint: "Post-event exhibition archive" },
+const SITE_MODES: {
+  id: SiteMode;
+  label: string;
+  summary: string;
+  icon: typeof Clock;
+}[] = [
+  {
+    id: "PRE_SUBMISSION",
+    label: "Pre-Submissions",
+    summary: "Countdown to opening. Submission portal closed.",
+    icon: Clock,
+  },
+  {
+    id: "SUBMISSIONS_OPEN",
+    label: "Submissions Open",
+    summary: "Portal open for new entries, edits, and withdrawals.",
+    icon: UploadCloud,
+  },
+  {
+    id: "SUBMISSIONS_CLOSED",
+    label: "Submissions Closed",
+    summary: "Portal locked. Gallery and verification active.",
+    icon: Lock,
+  },
+  {
+    id: "ARCHIVE",
+    label: "Website Archive",
+    summary: "Read-only Lumina '26 exhibition archive.",
+    icon: Archive,
+  },
 ];
 
 const STATUS_BADGES: Record<SubmissionStatus, string> = {
-  PENDING_VERIFICATION: "border-amber-400/35 bg-amber-400/15 text-amber-200",
-  APPROVED: "border-emerald-400/35 bg-emerald-400/15 text-emerald-200",
-  SHORTLISTED: "border-blue-300/45 bg-blue-500/20 text-blue-100",
-  DISQUALIFIED: "border-rose-400/35 bg-rose-500/15 text-rose-200",
-  WITHDRAWN: "border-slate-500/30 bg-slate-500/15 text-slate-400",
+  PENDING_VERIFICATION: "border-amber-400/30 bg-amber-400/10 text-amber-200",
+  APPROVED: "border-emerald-400/30 bg-emerald-400/10 text-emerald-200",
+  SHORTLISTED: "border-blue-300/40 bg-blue-500/15 text-blue-100",
+  DISQUALIFIED: "border-rose-400/30 bg-rose-500/10 text-rose-200",
+  WITHDRAWN: "border-slate-500/25 bg-slate-500/10 text-slate-400",
 };
 
 function formatBytes(bytes?: number): string {
@@ -83,9 +102,8 @@ export default function AdminPage() {
   const [adminSession, setAdminSession] = useState<AdminSessionInfo | null>(
     null
   );
-  const [envAdminConfigured, setEnvAdminConfigured] = useState(false);
 
-  // Admin Login Form
+  // Login Form
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginBusy, setLoginBusy] = useState(false);
@@ -94,15 +112,11 @@ export default function AdminPage() {
   // Admin Data
   const [loadingData, setLoadingData] = useState(false);
   const [allSubmissions, setAllSubmissions] = useState<GallerySubmission[]>([]);
-  const [judgeMarks, setJudgeMarks] = useState<Record<string, JudgeMark>>({});
-  const [phaseOverride, setPhaseOverride] = useState<CompetitionPhase | null>(
-    null
-  );
-  const [webinars, setWebinars] = useState<WebinarItem[]>([]);
-  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [siteMode, setSiteMode] = useState<SiteMode | null>(null);
+  const [formOverride, setFormOverride] = useState(false);
 
   // UI State
-  const [tab, setTab] = useState<AdminTab>("MODERATION");
+  const [tab, setTab] = useState<AdminTab>("SUBMISSIONS");
   const [queueFilter, setQueueFilter] = useState<QueueFilter>(
     "PENDING_VERIFICATION"
   );
@@ -118,19 +132,26 @@ export default function AdminPage() {
     text: string;
   } | null>(null);
 
-  // Announcement draft
-  const [annTitle, setAnnTitle] = useState("");
-  const [annBody, setAnnBody] = useState("");
-  const [annTag, setAnnTag] = useState<
-    "SUBMISSIONS" | "WEBINARS" | "JUDGING" | "RESULTS" | "COMMUNITY"
-  >("SUBMISSIONS");
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setFormOverride(
+        window.localStorage.getItem(ADMIN_OVERRIDE_STORAGE_KEY) === "true"
+      );
+    }
+  }, []);
+
+  const toggleFormOverride = () => {
+    const next = !formOverride;
+    setFormOverride(next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(ADMIN_OVERRIDE_STORAGE_KEY, String(next));
+    }
+  };
 
   const loadAdminData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const res = await fetch("/api/admin/submissions", {
-        cache: "no-store",
-      });
+      const res = await fetch("/api/admin/submissions", { cache: "no-store" });
       if (res.status === 401) {
         setAdminSession(null);
         return;
@@ -139,20 +160,17 @@ export default function AdminPage() {
       if (!res.ok) {
         setFeedback({
           type: "err",
-          text: data.error || "Failed to load admin submissions.",
+          text: data.error || "Failed to load submissions.",
         });
         return;
       }
       setAdminSession(data.session);
       setAllSubmissions(data.submissions ?? []);
-      setJudgeMarks(data.judgeMarks ?? {});
-      setPhaseOverride(data.phaseOverride ?? null);
-      setWebinars(data.webinars ?? []);
-      setAnnouncements(data.announcements ?? []);
+      setSiteMode(data.siteMode ?? null);
     } catch (err) {
       setFeedback({
         type: "err",
-        text: err instanceof Error ? err.message : "Network error loading data.",
+        text: err instanceof Error ? err.message : "Network error.",
       });
     } finally {
       setLoadingData(false);
@@ -165,7 +183,6 @@ export default function AdminPage() {
       .then((r) => r.json())
       .then((data) => {
         if (!active) return;
-        setEnvAdminConfigured(Boolean(data.envAdminConfigured));
         if (data.authenticated) {
           setAdminSession({
             email: data.email,
@@ -210,9 +227,7 @@ export default function AdminPage() {
       setLoginPassword("");
       await loadAdminData();
     } catch (err) {
-      setLoginError(
-        err instanceof Error ? err.message : "Unable to reach admin auth API."
-      );
+      setLoginError(err instanceof Error ? err.message : "Login failed.");
     } finally {
       setLoginBusy(false);
     }
@@ -225,7 +240,6 @@ export default function AdminPage() {
     }
     setAdminSession(null);
     setAllSubmissions([]);
-    setJudgeMarks({});
   };
 
   const stats = useMemo(
@@ -268,27 +282,11 @@ export default function AdminPage() {
     filteredQueue[0] ??
     allSubmissions[0];
 
-  const [markDraft, setMarkDraft] = useState<JudgeMark | null>(null);
-
   useEffect(() => {
-    if (!activeEntry) {
-      setMarkDraft(null);
-      return;
-    }
+    if (!activeEntry) return;
     setSelectedId(activeEntry.id);
     setNoteInput(activeEntry.moderationNote ?? "");
-    setMarkDraft(
-      judgeMarks[activeEntry.id] ?? {
-        submissionId: activeEntry.id,
-        technicalQuality: 18,
-        processingSkill: 18,
-        compositionAesthetics: 14,
-        scientificValue: 10,
-        workflowAuthenticity: 11,
-        comments: "",
-      }
-    );
-  }, [activeEntry?.id, judgeMarks]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeEntry?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const runAdminPatch = async (
     payload: Record<string, unknown>,
@@ -339,7 +337,7 @@ export default function AdminPage() {
       } else {
         setFeedback({
           type: "err",
-          text: data.error || "Could not generate signed URL for RAW file.",
+          text: data.error || "Could not open RAW file.",
         });
       }
     } finally {
@@ -351,7 +349,7 @@ export default function AdminPage() {
     return (
       <div className="mx-auto flex max-w-md items-center justify-center gap-2 px-4 py-32 text-sm text-slate-300">
         <Loader2 className="h-4 w-4 animate-spin text-blue-300" />
-        Verifying admin session...
+        Loading...
       </div>
     );
   }
@@ -364,25 +362,20 @@ export default function AdminPage() {
           className="hero-aurora pointer-events-none absolute inset-x-0 top-0 h-[380px] opacity-55"
         />
         <div className="relative mx-auto max-w-md px-4 sm:px-6">
-          <div className="card-spotlight-hover rounded-3xl p-7 sm:p-9">
+          <div className="glass rounded-3xl p-7 transition-colors duration-300 hover:border-blue-300/25 sm:p-9">
             <div className="text-center">
-              <div className="icon-glass mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-blue-200">
+              <div className="icon-glass mx-auto flex h-11 w-11 items-center justify-center rounded-2xl text-blue-200">
                 <Lock className="h-5 w-5" />
               </div>
-              <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">
-                Admin Mode Sign In
+              <h1 className="mt-4 text-2xl font-bold tracking-[-0.025em] text-white">
+                Admin <span className="text-[#7E98B8]">Sign In</span>
               </h1>
-              <p className="mt-2 text-xs leading-relaxed text-[#9FB5D1]">
-                Sign in with an authorized Organizing Committee / Judging Panel
-                account to verify submissions, approve gallery entries, and test
-                competition phases.
-              </p>
             </div>
 
             <form onSubmit={handleLogin} className="mt-6 space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300">
-                  Admin Email
+                  Email
                 </label>
                 <input
                   type="email"
@@ -391,7 +384,7 @@ export default function AdminPage() {
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   placeholder="admin@sedsjuniors.org"
-                  className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
+                  className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:border-blue-300/50 focus:outline-none"
                 />
               </div>
 
@@ -406,12 +399,12 @@ export default function AdminPage() {
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
+                  className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:border-blue-300/50 focus:outline-none"
                 />
               </div>
 
               {loginError && (
-                <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 p-3 text-xs leading-relaxed text-rose-200">
+                <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 p-3 text-xs text-rose-200">
                   {loginError}
                 </div>
               )}
@@ -424,524 +417,482 @@ export default function AdminPage() {
                 {loginBusy ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Authenticating...
+                    Signing in...
                   </>
                 ) : (
                   <>
                     <LogIn className="h-3.5 w-3.5" />
-                    Enter Admin Mode
+                    Sign In
                   </>
                 )}
               </button>
             </form>
-
-            {!envAdminConfigured && (
-              <p className="mt-5 border-t border-blue-200/10 pt-4 text-center text-[11px] leading-relaxed text-[#7E98B8]">
-                Sign in with a Supabase account assigned{" "}
-                <code className="font-mono text-blue-200">admin</code> or{" "}
-                <code className="font-mono text-blue-200">judge</code> in{" "}
-                <code className="font-mono text-blue-200">public.user_roles</code>
-                , or configure <code className="font-mono">ADMIN_EMAIL</code> /{" "}
-                <code className="font-mono">ADMIN_PASSWORD</code> in{" "}
-                <code className="font-mono">.env.local</code>.
-              </p>
-            )}
           </div>
         </div>
       </div>
     );
   }
 
-  const isAdmin = adminSession.role === "admin";
-  const rubricTotal = markDraft
-    ? markDraft.technicalQuality +
-      markDraft.processingSkill +
-      markDraft.compositionAesthetics +
-      markDraft.scientificValue +
-      markDraft.workflowAuthenticity
-    : 0;
+  const activeModeLabel =
+    SITE_MODES.find((m) => m.id === siteMode)?.label ?? "Auto (Schedule)";
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6 lg:px-8">
-      {/* Top Bar */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-blue-300/30 bg-blue-500/15 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-blue-200">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Admin Mode · {adminSession.role}
-          </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
-            Moderation, Judging &amp; Portal Controls
-          </h1>
-          <p className="mt-1 text-xs text-slate-400">
-            Signed in as{" "}
-            <span className="font-mono text-blue-200">{adminSession.email}</span>
-            {" · "}
-            Phase Override:{" "}
-            <span className="font-mono text-white">
-              {phaseOverride ?? "Auto (Live Schedule)"}
-            </span>
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="glass-capsule inline-flex rounded-full p-1">
-            {(
-              [
-                {
-                  id: "MODERATION",
-                  label: `Verification (${stats.pending})`,
-                },
-                { id: "JUDGING", label: "Judging Rubric" },
-                ...(isAdmin
-                  ? [{ id: "CONTROLS" as const, label: "Portal Controls" }]
-                  : []),
-              ] as { id: AdminTab; label: string }[]
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`rounded-full px-4 py-2 text-xs font-medium transition-colors ${
-                  tab === item.id
-                    ? "glass-pill-active text-[#F1F7F9]"
-                    : "text-[#8FA8C8] hover:text-[#F1F7F9]"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void loadAdminData()}
-            disabled={loadingData}
-            aria-label="Refresh submissions"
-            className="glass-capsule flex h-9 w-9 items-center justify-center rounded-full text-slate-200 hover:text-white disabled:opacity-50"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${loadingData ? "animate-spin" : ""}`}
-            />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleSignOut()}
-            className="glass-capsule inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium text-rose-200 hover:border-rose-400/40"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Exit Admin
-          </button>
-        </div>
-      </div>
-
-      {/* Live KPI Summary Strip */}
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="glass-subtle rounded-2xl px-4 py-3">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-amber-300">
-            Pending Review
-          </p>
-          <p className="mt-1 font-mono text-2xl font-bold text-amber-200">
-            {stats.pending}
-          </p>
-        </div>
-        <div className="glass-subtle rounded-2xl px-4 py-3">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-emerald-300">
-            Approved (Gallery)
-          </p>
-          <p className="mt-1 font-mono text-2xl font-bold text-emerald-200">
-            {stats.approved}
-          </p>
-        </div>
-        <div className="glass-subtle rounded-2xl px-4 py-3">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-blue-300">
-            Shortlisted
-          </p>
-          <p className="mt-1 font-mono text-2xl font-bold text-blue-100">
-            {stats.shortlisted}
-          </p>
-        </div>
-        <div className="glass-subtle rounded-2xl px-4 py-3">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-rose-300">
-            Disqualified
-          </p>
-          <p className="mt-1 font-mono text-2xl font-bold text-rose-200">
-            {stats.disqualified}
-          </p>
-        </div>
-        <div className="glass-subtle rounded-2xl px-4 py-3">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-[#8FA8C8]">
-            Young Active
-          </p>
-          <p className="mt-1 font-mono text-2xl font-bold text-white">
-            {stats.young}
-          </p>
-        </div>
-        <div className="glass-subtle rounded-2xl px-4 py-3">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-[#8FA8C8]">
-            Open Active
-          </p>
-          <p className="mt-1 font-mono text-2xl font-bold text-white">
-            {stats.open}
-          </p>
-        </div>
-      </div>
-
-      {feedback && (
+    <div className="pb-16">
+      {/* Unified Lumina Page Header Wash */}
+      <section className="relative -mt-20 overflow-hidden px-4 pb-8 pt-32 sm:-mt-24 sm:px-6 sm:pt-36">
         <div
-          className={`mt-5 rounded-2xl border px-4 py-3 text-xs ${
-            feedback.type === "err"
-              ? "border-rose-400/35 bg-rose-500/10 text-rose-200"
-              : "border-emerald-400/30 bg-emerald-500/10 text-emerald-100"
-          }`}
-        >
-          {feedback.text}
-        </div>
-      )}
+          aria-hidden="true"
+          className="hero-aurora pointer-events-none absolute inset-x-0 top-0 h-[360px] opacity-55"
+        />
 
-      {/* TAB 1: MODERATION & ANTI-ABUSE GALLERY VERIFICATION */}
-      {tab === "MODERATION" && (
-        <div className="mt-6 space-y-4">
-          <div className="glass-subtle flex flex-col justify-between gap-3 rounded-2xl p-4 lg:flex-row lg:items-center">
-            <div className="flex flex-wrap items-center gap-1.5">
+        <FadeIn
+          immediate
+          className="relative mx-auto flex max-w-[1280px] flex-col justify-between gap-5 lg:flex-row lg:items-end"
+        >
+          <div>
+            <h1 className="text-4xl font-bold tracking-[-0.03em] text-white sm:text-5xl">
+              Admin <span className="text-[#7E98B8]">Panel</span>
+            </h1>
+            <p className="mt-2 font-mono text-xs text-[#9FB5D1]">
+              {adminSession.email} · Mode:{" "}
+              <span className="text-blue-200">{activeModeLabel}</span>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="glass-capsule inline-flex rounded-full p-1">
               {(
                 [
                   {
-                    id: "PENDING_VERIFICATION",
-                    label: `Pending (${stats.pending})`,
+                    id: "SUBMISSIONS",
+                    label: `Submissions (${stats.pending})`,
                   },
-                  { id: "ALL", label: `All (${stats.total})` },
-                  { id: "APPROVED", label: `Approved (${stats.approved})` },
-                  {
-                    id: "SHORTLISTED",
-                    label: `Shortlisted (${stats.shortlisted})`,
-                  },
-                  {
-                    id: "DISQUALIFIED",
-                    label: `Disqualified (${stats.disqualified})`,
-                  },
-                  { id: "WITHDRAWN", label: "Withdrawn" },
-                ] as { id: QueueFilter; label: string }[]
-              ).map((f) => (
+                  { id: "MODE", label: "Site Mode" },
+                ] as { id: AdminTab; label: string }[]
+              ).map((item) => (
                 <button
-                  key={f.id}
+                  key={item.id}
                   type="button"
-                  onClick={() => setQueueFilter(f.id)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                    queueFilter === f.id
+                  onClick={() => setTab(item.id)}
+                  className={`rounded-full px-4 py-2 text-xs font-medium transition-colors ${
+                    tab === item.id
                       ? "glass-pill-active text-white"
-                      : "border border-blue-200/15 bg-[#001845]/50 text-[#9FB5D1] hover:text-white"
+                      : "text-[#8FA8C8] hover:text-white"
                   }`}
                 >
-                  {f.label}
+                  {item.label}
                 </button>
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {(["ALL", "YOUNG", "OPEN"] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTrackFilter(t)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium ${
-                    trackFilter === t
-                      ? "border border-blue-300/45 bg-blue-500/20 text-white"
-                      : "border border-blue-200/15 text-slate-400 hover:text-white"
-                  }`}
-                >
-                  {t === "ALL" ? "All Tracks" : t}
-                </button>
-              ))}
+            <button
+              type="button"
+              onClick={() => void loadAdminData()}
+              disabled={loadingData}
+              aria-label="Refresh"
+              className="glass-capsule flex h-9 w-9 items-center justify-center rounded-full text-slate-200 transition-colors hover:border-blue-300/35 hover:text-white disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${loadingData ? "animate-spin" : ""}`}
+              />
+            </button>
 
-              <div className="relative w-full sm:w-56">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8FA8C8]" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search code, title, name..."
-                  className="w-full rounded-full border border-blue-200/15 bg-[#001233] py-1.5 pl-8 pr-3 text-xs text-white placeholder:text-[#8FA8C8] focus:border-blue-300/50 focus:outline-none"
-                />
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              className="glass-capsule inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-rose-300/35 hover:text-rose-200"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign Out
+            </button>
+          </div>
+        </FadeIn>
+      </section>
+
+      <div className="mx-auto max-w-[1280px] space-y-6 px-4 sm:px-6">
+        {/* Compact Summary Counters */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="glass-subtle rounded-2xl px-4 py-3">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-amber-300">
+              Pending
+            </p>
+            <p className="mt-1 font-mono text-2xl font-bold text-amber-200">
+              {stats.pending}
+            </p>
+          </div>
+          <div className="glass-subtle rounded-2xl px-4 py-3">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-emerald-300">
+              Approved
+            </p>
+            <p className="mt-1 font-mono text-2xl font-bold text-emerald-200">
+              {stats.approved}
+            </p>
+          </div>
+          <div className="glass-subtle rounded-2xl px-4 py-3">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-blue-300">
+              Shortlisted
+            </p>
+            <p className="mt-1 font-mono text-2xl font-bold text-blue-100">
+              {stats.shortlisted}
+            </p>
+          </div>
+          <div className="glass-subtle rounded-2xl px-4 py-3">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-rose-300">
+              Disqualified
+            </p>
+            <p className="mt-1 font-mono text-2xl font-bold text-rose-200">
+              {stats.disqualified}
+            </p>
+          </div>
+          <div className="glass-subtle rounded-2xl px-4 py-3">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[#8FA8C8]">
+              Young
+            </p>
+            <p className="mt-1 font-mono text-2xl font-bold text-white">
+              {stats.young}
+            </p>
+          </div>
+          <div className="glass-subtle rounded-2xl px-4 py-3">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[#8FA8C8]">
+              Open
+            </p>
+            <p className="mt-1 font-mono text-2xl font-bold text-white">
+              {stats.open}
+            </p>
+          </div>
+        </div>
+
+        {feedback && (
+          <div
+            className={`rounded-2xl border px-4 py-3 text-xs ${
+              feedback.type === "err"
+                ? "border-rose-400/35 bg-rose-500/10 text-rose-200"
+                : "border-emerald-400/30 bg-emerald-500/10 text-emerald-100"
+            }`}
+          >
+            {feedback.text}
+          </div>
+        )}
+
+        {/* TAB 1: SUBMISSIONS VERIFICATION & GALLERY APPROVAL */}
+        {tab === "SUBMISSIONS" && (
+          <div className="space-y-5">
+            {/* Filter Strip */}
+            <div className="glass-subtle flex flex-col justify-between gap-3 rounded-2xl p-3.5 lg:flex-row lg:items-center">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    {
+                      id: "PENDING_VERIFICATION",
+                      label: `Pending (${stats.pending})`,
+                    },
+                    { id: "ALL", label: `All (${stats.total})` },
+                    { id: "APPROVED", label: `Approved (${stats.approved})` },
+                    {
+                      id: "SHORTLISTED",
+                      label: `Shortlisted (${stats.shortlisted})`,
+                    },
+                    {
+                      id: "DISQUALIFIED",
+                      label: `Disqualified (${stats.disqualified})`,
+                    },
+                    { id: "WITHDRAWN", label: "Withdrawn" },
+                  ] as { id: QueueFilter; label: string }[]
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setQueueFilter(f.id)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                      queueFilter === f.id
+                        ? "glass-pill-active text-white"
+                        : "border border-blue-200/15 bg-[#001845]/50 text-[#9FB5D1] hover:border-blue-300/25 hover:text-white"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {(["ALL", "YOUNG", "OPEN"] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTrackFilter(t)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                      trackFilter === t
+                        ? "border border-blue-300/45 bg-blue-500/20 text-white"
+                        : "border border-blue-200/15 text-slate-400 hover:border-blue-300/25 hover:text-white"
+                    }`}
+                  >
+                    {t === "ALL" ? "All Tracks" : t}
+                  </button>
+                ))}
+
+                <div className="relative w-full sm:w-56">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8FA8C8]" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search entries..."
+                    className="w-full rounded-full border border-blue-200/15 bg-[#001233] py-1.5 pl-8 pr-3 text-xs text-white placeholder:text-[#8FA8C8] focus:border-blue-300/45 focus:outline-none"
+                  />
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="rounded-2xl border border-blue-300/20 bg-blue-500/10 px-4 py-2.5 text-xs text-blue-100">
-            <strong>Gallery Protection Active:</strong> All newly submitted or
-            competitor-edited photographs start as{" "}
-            <span className="font-mono text-amber-200">
-              PENDING_VERIFICATION
-            </span>{" "}
-            and remain hidden from{" "}
-            <Link href="/gallery" className="underline hover:text-white">
-              /gallery
-            </Link>{" "}
-            until an Admin verifies the image &amp; Google Drive raw proof and
-            clicks <strong>Approve for Gallery</strong> or{" "}
-            <strong>Shortlist</strong>.
-          </div>
-
-          <div className="grid gap-6 lg:grid-cols-12">
-            {/* Queue List */}
-            <div className="card-spotlight-hover max-h-[75vh] overflow-y-auto rounded-2xl p-4 lg:col-span-4">
-              <h2 className="px-2 pb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Queue ({filteredQueue.length})
-              </h2>
-              {filteredQueue.length === 0 ? (
-                <p className="px-2 py-10 text-center text-xs text-slate-400">
-                  No submissions match this filter.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {filteredQueue.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setSelectedId(item.id)}
-                      className={`w-full rounded-xl p-3 text-left transition-colors ${
-                        activeEntry?.id === item.id
-                          ? "border border-blue-300/50 bg-blue-500/15"
-                          : "glass-subtle hover:border-blue-300/25"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={item.imageUrl}
-                          alt=""
-                          className="h-11 w-14 shrink-0 rounded-lg bg-[#020611] object-cover"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-slate-100">
-                            {item.title}
-                          </p>
-                          <p className="truncate text-[11px] text-slate-400">
-                            {item.photographerName} · {item.track}
-                          </p>
-                          <div className="mt-1 flex items-center justify-between gap-2">
-                            <span className="font-mono text-[10px] text-blue-300">
-                              {item.entryCode}
-                            </span>
-                            <span
-                              className={`rounded-full border px-2 py-0.5 text-[9px] font-medium ${
-                                STATUS_BADGES[item.status]
-                              }`}
-                            >
-                              {item.status.replace("_", " ")}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Detailed Verification & Moderation Inspector */}
-            {activeEntry ? (
-              <div className="card-spotlight-hover space-y-6 rounded-2xl p-6 sm:p-8 lg:col-span-8">
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-blue-200/15 pb-4">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-blue-300">
-                        {activeEntry.entryCode}
-                      </span>
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
-                          STATUS_BADGES[activeEntry.status]
+            <div className="grid gap-6 lg:grid-cols-12">
+              {/* Queue List */}
+              <div className="glass max-h-[76vh] overflow-y-auto rounded-3xl p-4 lg:col-span-4">
+                <h2 className="px-2 pb-3 font-mono text-[11px] uppercase tracking-wider text-[#8FA8C8]">
+                  Queue ({filteredQueue.length})
+                </h2>
+                {filteredQueue.length === 0 ? (
+                  <p className="px-2 py-10 text-center text-xs text-slate-400">
+                    No entries found.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {filteredQueue.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSelectedId(item.id)}
+                        className={`w-full rounded-2xl border p-3 text-left transition-colors duration-200 ${
+                          activeEntry?.id === item.id
+                            ? "border-blue-300/45 bg-blue-500/15"
+                            : "glass-subtle hover:border-blue-300/25"
                         }`}
                       >
-                        {activeEntry.status.replace("_", " ")}
-                      </span>
-                      <span className="rounded-full border border-blue-200/15 bg-[#001845]/75 px-2.5 py-0.5 text-[10px] text-blue-200">
-                        {activeEntry.track} ·{" "}
-                        {activeEntry.track === "YOUNG"
-                          ? activeEntry.subjectTag || "Single Pool"
-                          : OPEN_CATEGORIES.find(
-                              (c) => c.id === activeEntry.category
-                            )?.shortName ?? activeEntry.category}
-                      </span>
-                    </div>
-                    <h2 className="mt-1.5 text-xl font-bold text-white">
-                      {activeEntry.title}
-                    </h2>
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={item.imageUrl}
+                            alt=""
+                            className="h-11 w-14 shrink-0 rounded-lg bg-[#020611] object-cover"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-slate-100">
+                              {item.title}
+                            </p>
+                            <p className="truncate text-[11px] text-slate-400">
+                              {item.photographerName} · {item.track}
+                            </p>
+                            <div className="mt-1 flex items-center justify-between gap-2">
+                              <span className="font-mono text-[10px] text-blue-300">
+                                {item.entryCode}
+                              </span>
+                              <span
+                                className={`rounded-full border px-2 py-0.5 text-[9px] font-medium ${
+                                  STATUS_BADGES[item.status]
+                                }`}
+                              >
+                                {item.status.replace("_", " ")}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </button>
+                    ))}
                   </div>
+                )}
+              </div>
 
-                  {/* Special Award Opt-In Flags */}
-                  <div className="flex flex-wrap gap-1.5">
-                    {activeEntry.mostPopularOptIn && (
-                      <span className="rounded-full border border-blue-300/35 bg-blue-500/15 px-2.5 py-1 text-[10px] font-medium text-blue-200">
-                        Most Popular
-                      </span>
-                    )}
-                    {activeEntry.isMobileCapture && (
-                      <span className="rounded-full border border-blue-300/35 bg-blue-500/15 px-2.5 py-1 text-[10px] font-medium text-blue-200">
-                        Best Mobile
-                      </span>
-                    )}
-                    {activeEntry.astroprocessorOptIn && (
-                      <span className="rounded-full border border-blue-300/35 bg-blue-500/15 px-2.5 py-1 text-[10px] font-medium text-blue-200">
-                        Best Astroprocessor
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid gap-6 md:grid-cols-2">
-                  {/* Image & File Spec Check */}
-                  <div className="space-y-3">
-                    <div className="overflow-hidden rounded-xl bg-[#020611]">
-                      <img
-                        src={activeEntry.imageUrl}
-                        alt={activeEntry.title}
-                        className="aspect-[4/3] w-full object-contain"
-                      />
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#9FB5D1]">
-                      <span>
-                        {activeEntry.imageWidth && activeEntry.imageHeight
-                          ? `${activeEntry.imageWidth} × ${activeEntry.imageHeight} px`
-                          : "Resolution N/A"}
-                        {activeEntry.imageFileSize
-                          ? ` · ${formatBytes(activeEntry.imageFileSize)}`
-                          : ""}
-                      </span>
-                      <a
-                        href={activeEntry.imageUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-blue-300 hover:text-white"
-                      >
-                        Full Image
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </div>
-
-                    {activeEntry.description && (
-                      <div className="glass-subtle rounded-xl p-4 text-xs leading-relaxed text-[#B8CBE3]">
-                        <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-blue-300">
-                          Subject Description
-                        </p>
-                        {activeEntry.description}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Raw Proof & Moderation Controls */}
-                  <div className="flex flex-col justify-between gap-4">
-                    <div className="glass-subtle rounded-xl p-4 text-xs">
-                      <div className="flex items-center gap-2 text-blue-200">
-                        <HardDrive className="h-4 w-4" />
-                        <span className="font-semibold">
-                          Raw Data &amp; Verification Proof
+              {/* Entry Inspector */}
+              {activeEntry ? (
+                <div className="glass space-y-6 rounded-3xl p-6 sm:p-8 lg:col-span-8">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-blue-200/10 pb-4">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-semibold text-blue-300">
+                          {activeEntry.entryCode}
+                        </span>
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                            STATUS_BADGES[activeEntry.status]
+                          }`}
+                        >
+                          {activeEntry.status.replace("_", " ")}
+                        </span>
+                        <span className="rounded-full border border-blue-200/15 bg-[#001845]/75 px-2.5 py-0.5 text-[10px] text-blue-200">
+                          {activeEntry.track} ·{" "}
+                          {activeEntry.track === "YOUNG"
+                            ? activeEntry.subjectTag || "Single Pool"
+                            : OPEN_CATEGORIES.find(
+                                (c) => c.id === activeEntry.category
+                              )?.shortName ?? activeEntry.category}
                         </span>
                       </div>
+                      <h2 className="mt-1.5 text-xl font-bold text-white">
+                        {activeEntry.title}
+                      </h2>
+                    </div>
 
-                      {activeEntry.rawDriveUrl ? (
-                        <div className="mt-3 space-y-2">
-                          <p className="break-all font-mono text-[11px] text-slate-300">
-                            {activeEntry.rawDriveUrl}
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeEntry.mostPopularOptIn && (
+                        <span className="rounded-full border border-blue-200/20 bg-[#001845]/75 px-2.5 py-1 text-[10px] text-blue-200">
+                          Most Popular
+                        </span>
+                      )}
+                      {activeEntry.isMobileCapture && (
+                        <span className="rounded-full border border-blue-200/20 bg-[#001845]/75 px-2.5 py-1 text-[10px] text-blue-200">
+                          Best Mobile
+                        </span>
+                      )}
+                      {activeEntry.astroprocessorOptIn && (
+                        <span className="rounded-full border border-blue-200/20 bg-[#001845]/75 px-2.5 py-1 text-[10px] text-blue-200">
+                          Best Astroprocessor
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid gap-6 md:grid-cols-2">
+                    {/* Preview */}
+                    <div className="space-y-3">
+                      <div className="overflow-hidden rounded-2xl bg-[#020611]">
+                        <img
+                          src={activeEntry.imageUrl}
+                          alt={activeEntry.title}
+                          className="aspect-[4/3] w-full object-contain"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#9FB5D1]">
+                        <span>
+                          {activeEntry.imageWidth && activeEntry.imageHeight
+                            ? `${activeEntry.imageWidth} × ${activeEntry.imageHeight} px`
+                            : "Resolution N/A"}
+                          {activeEntry.imageFileSize
+                            ? ` · ${formatBytes(activeEntry.imageFileSize)}`
+                            : ""}
+                        </span>
+                        <a
+                          href={activeEntry.imageUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-blue-300 transition-colors hover:text-white"
+                        >
+                          Open Image
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+
+                      {activeEntry.description && (
+                        <div className="glass-subtle rounded-2xl p-4 text-xs leading-relaxed text-[#B8CBE3]">
+                          <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-blue-300">
+                            Description
                           </p>
-                          <a
-                            href={activeEntry.rawDriveUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="cta-primary inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
-                          >
-                            Open Google Drive Proof
-                            <ExternalLink className="h-3.5 w-3.5" />
-                          </a>
+                          {activeEntry.description}
                         </div>
-                      ) : activeEntry.rawStoragePath ? (
-                        <div className="mt-3 space-y-2">
-                          <p className="break-all font-mono text-[11px] text-slate-300">
-                            {activeEntry.rawFileName}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => void handleOpenLegacyRaw()}
-                            className="glass-interactive inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-blue-200 hover:text-white"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                            Open Legacy Private RAW (5m Link)
-                          </button>
-                        </div>
-                      ) : (
-                        <p className="mt-2 flex items-center gap-1.5 text-amber-300">
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                          No verification link or RAW file attached
-                        </p>
                       )}
                     </div>
 
-                    {/* Competitor Contact & Location */}
-                    <div className="glass-subtle rounded-xl p-4 text-xs">
-                      <p className="font-mono text-[10px] uppercase tracking-wider text-blue-300">
-                        Competitor &amp; Capture
-                      </p>
-                      <dl className="mt-2.5 space-y-1.5 text-slate-300">
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-slate-500">Photographer</dt>
-                          <dd className="text-right text-white">
-                            {activeEntry.photographerName}
-                          </dd>
+                    {/* Raw Proof & Actions */}
+                    <div className="flex flex-col justify-between gap-4">
+                      <div className="glass-subtle rounded-2xl p-4 text-xs">
+                        <div className="flex items-center gap-2 text-blue-200">
+                          <HardDrive className="h-4 w-4" />
+                          <span className="font-semibold">Raw Proof</span>
                         </div>
-                        {activeEntry.photographerEmail && (
+
+                        {activeEntry.rawDriveUrl ? (
+                          <div className="mt-2.5 space-y-2">
+                            <p className="break-all font-mono text-[11px] text-slate-300">
+                              {activeEntry.rawDriveUrl}
+                            </p>
+                            <a
+                              href={activeEntry.rawDriveUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="cta-primary inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+                            >
+                              Open Drive Folder
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          </div>
+                        ) : activeEntry.rawStoragePath ? (
+                          <div className="mt-2.5 space-y-2">
+                            <p className="break-all font-mono text-[11px] text-slate-300">
+                              {activeEntry.rawFileName}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => void handleOpenLegacyRaw()}
+                              className="glass-interactive inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-blue-200 hover:text-white"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              Open RAW File
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="mt-2 flex items-center gap-1.5 text-amber-300">
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            No verification link attached
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="glass-subtle rounded-2xl p-4 text-xs">
+                        <dl className="space-y-1.5 text-slate-300">
                           <div className="flex justify-between gap-2">
-                            <dt className="text-slate-500">Email / Phone</dt>
-                            <dd className="truncate text-right font-mono text-[11px]">
-                              {activeEntry.photographerEmail}
-                              {activeEntry.photographerPhone
-                                ? ` · ${activeEntry.photographerPhone}`
+                            <dt className="text-slate-500">Photographer</dt>
+                            <dd className="text-right text-white">
+                              {activeEntry.photographerName}
+                            </dd>
+                          </div>
+                          {activeEntry.photographerEmail && (
+                            <div className="flex justify-between gap-2">
+                              <dt className="text-slate-500">Contact</dt>
+                              <dd className="truncate text-right font-mono text-[11px]">
+                                {activeEntry.photographerEmail}
+                                {activeEntry.photographerPhone
+                                  ? ` · ${activeEntry.photographerPhone}`
+                                  : ""}
+                              </dd>
+                            </div>
+                          )}
+                          <div className="flex justify-between gap-2">
+                            <dt className="text-slate-500">Affiliation</dt>
+                            <dd className="text-right">
+                              {activeEntry.affiliation} ({activeEntry.district})
+                            </dd>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <dt className="text-slate-500">Capture Date</dt>
+                            <dd className="text-right font-mono">
+                              {activeEntry.captureDate}
+                              {activeEntry.captureDatesExtra
+                                ? ` (${activeEntry.captureDatesExtra})`
                                 : ""}
                             </dd>
                           </div>
-                        )}
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-slate-500">Affiliation</dt>
-                          <dd className="text-right">
-                            {activeEntry.affiliation} ({activeEntry.district})
-                          </dd>
-                        </div>
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-slate-500">Capture Date(s)</dt>
-                          <dd className="text-right font-mono">
-                            {activeEntry.captureDate}
-                            {activeEntry.captureDatesExtra
-                              ? ` (${activeEntry.captureDatesExtra})`
-                              : ""}
-                          </dd>
-                        </div>
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-slate-500">Location</dt>
-                          <dd className="text-right">
-                            {activeEntry.captureLocation}
-                          </dd>
-                        </div>
-                        {activeEntry.skyConditions && (
                           <div className="flex justify-between gap-2">
-                            <dt className="text-slate-500">Sky Conditions</dt>
+                            <dt className="text-slate-500">Location</dt>
                             <dd className="text-right">
-                              {activeEntry.skyConditions}
+                              {activeEntry.captureLocation}
                             </dd>
                           </div>
-                        )}
-                      </dl>
-                    </div>
+                          {activeEntry.skyConditions && (
+                            <div className="flex justify-between gap-2">
+                              <dt className="text-slate-500">Sky</dt>
+                              <dd className="text-right">
+                                {activeEntry.skyConditions}
+                              </dd>
+                            </div>
+                          )}
+                        </dl>
+                      </div>
 
-                    {/* Moderation Actions */}
-                    {isAdmin && (
-                      <div className="glass-subtle rounded-xl p-4">
+                      <div className="glass-subtle rounded-2xl p-4">
                         <label className="block text-[11px] font-medium text-slate-300">
-                          Moderation Note (Shown to competitor on dashboard)
+                          Moderation Note
                         </label>
                         <input
                           value={noteInput}
                           onChange={(e) => setNoteInput(e.target.value)}
-                          placeholder="e.g., Raw data verified / Rejected: non-astronomy image or watermark detected"
-                          className="mt-1.5 w-full rounded-lg border border-blue-200/15 bg-[#001233]/90 px-3 py-2 text-xs text-slate-100 focus:border-blue-300/50 focus:outline-none"
+                          placeholder="Optional note..."
+                          className="mt-1.5 w-full rounded-lg border border-blue-200/15 bg-[#001233]/90 px-3 py-2 text-xs text-slate-100 focus:border-blue-300/45 focus:outline-none"
                         />
 
                         <div className="mt-3 flex flex-wrap gap-2">
@@ -956,13 +907,13 @@ export default function AdminPage() {
                                   status: "APPROVED",
                                   note: noteInput,
                                 },
-                                `Approved ${activeEntry.entryCode} — now visible in public Gallery.`
+                                `Approved ${activeEntry.entryCode}.`
                               )
                             }
-                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-3.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/25 disabled:opacity-50"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            Approve for Gallery
+                            Approve
                           </button>
 
                           <button
@@ -976,10 +927,10 @@ export default function AdminPage() {
                                   status: "SHORTLISTED",
                                   note: noteInput,
                                 },
-                                `Shortlisted ${activeEntry.entryCode} — visible in Gallery & Shortlisted.`
+                                `Shortlisted ${activeEntry.entryCode}.`
                               )
                             }
-                            className="inline-flex items-center gap-1.5 rounded-full border border-blue-300/45 bg-blue-500/20 px-3.5 py-1.5 text-xs font-semibold text-blue-100 hover:bg-blue-500/30 disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-blue-300/40 bg-blue-500/15 px-3.5 py-1.5 text-xs font-semibold text-blue-100 transition-colors hover:bg-blue-500/25 disabled:opacity-50"
                           >
                             <Award className="h-3.5 w-3.5" />
                             Shortlist
@@ -996,13 +947,13 @@ export default function AdminPage() {
                                   status: "DISQUALIFIED",
                                   note: noteInput,
                                 },
-                                `Disqualified ${activeEntry.entryCode} — hidden from public Gallery.`
+                                `Disqualified ${activeEntry.entryCode}.`
                               )
                             }
-                            className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/40 bg-rose-500/20 px-3.5 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/30 disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/35 bg-rose-500/15 px-3.5 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/25 disabled:opacity-50"
                           >
                             <X className="h-3.5 w-3.5" />
-                            Reject / Disqualify
+                            Reject
                           </button>
 
                           {activeEntry.status !== "PENDING_VERIFICATION" && (
@@ -1017,10 +968,10 @@ export default function AdminPage() {
                                     status: "PENDING_VERIFICATION",
                                     note: noteInput,
                                   },
-                                  `Moved ${activeEntry.entryCode} back to Pending Verification (removed from Gallery).`
+                                  `Unpublished ${activeEntry.entryCode}.`
                                 )
                               }
-                              className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/15 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-400/25 disabled:opacity-50"
+                              className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-400/20 disabled:opacity-50"
                             >
                               <Clock className="h-3.5 w-3.5" />
                               Unpublish
@@ -1028,434 +979,229 @@ export default function AdminPage() {
                           )}
                         </div>
                       </div>
-                    )}
+                    </div>
                   </div>
-                </div>
 
-                {/* Full Equipment, Acquisition, Stacking & Processing Workflow */}
-                <div className="grid gap-4 border-t border-blue-200/15 pt-5 text-xs md:grid-cols-2">
-                  <div className="glass-subtle rounded-xl p-4">
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-blue-300">
-                      Equipment &amp; Acquisition Settings
-                    </p>
-                    <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 text-slate-300">
-                      <div>
-                        <dt className="text-slate-500">Camera / Phone</dt>
-                        <dd className="font-mono text-white">
-                          {activeEntry.cameraModel}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-slate-500">OTA / Lens</dt>
-                        <dd className="font-mono text-white">
-                          {activeEntry.opticsModel}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-slate-500">Mount</dt>
-                        <dd className="font-mono">
-                          {activeEntry.mountTracker || "Fixed Tripod"}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-slate-500">Focal / Aperture</dt>
-                        <dd className="font-mono">
-                          {activeEntry.focalLengthMm} · {activeEntry.apertureF}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-slate-500">ISO / Single Exp.</dt>
-                        <dd className="font-mono">
-                          {activeEntry.iso} · {activeEntry.shutterExposure}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-slate-500">Total Integration</dt>
-                        <dd className="font-mono text-blue-200">
-                          {activeEntry.totalIntegrationTime ||
-                            activeEntry.shutterExposure}
-                        </dd>
-                      </div>
-                      {(activeEntry.guideScope || activeEntry.guideCamera) && (
-                        <div className="col-span-2">
-                          <dt className="text-slate-500">Guiding</dt>
+                  {/* Equipment & Processing Metadata */}
+                  <div className="grid gap-4 border-t border-blue-200/10 pt-5 text-xs md:grid-cols-2">
+                    <div className="glass-subtle rounded-2xl p-4">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-blue-300">
+                        Equipment &amp; Acquisition
+                      </p>
+                      <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 text-slate-300">
+                        <div>
+                          <dt className="text-slate-500">Camera / Phone</dt>
+                          <dd className="font-mono text-white">
+                            {activeEntry.cameraModel}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-slate-500">OTA / Lens</dt>
+                          <dd className="font-mono text-white">
+                            {activeEntry.opticsModel}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-slate-500">Mount</dt>
                           <dd className="font-mono">
-                            {[activeEntry.guideScope, activeEntry.guideCamera]
-                              .filter(Boolean)
-                              .join(" / ")}
+                            {activeEntry.mountTracker || "Fixed Tripod"}
                           </dd>
                         </div>
-                      )}
-                      {activeEntry.mobileSpecs && (
-                        <div className="col-span-2">
-                          <dt className="text-slate-500">
-                            Mobile Device Specifications
-                          </dt>
-                          <dd className="text-blue-100">
-                            {activeEntry.mobileSpecs}
+                        <div>
+                          <dt className="text-slate-500">Focal / Aperture</dt>
+                          <dd className="font-mono">
+                            {activeEntry.focalLengthMm} ·{" "}
+                            {activeEntry.apertureF}
                           </dd>
                         </div>
-                      )}
-                      {activeEntry.isStacked && (
-                        <div className="col-span-2 border-t border-blue-200/10 pt-2">
-                          <dt className="text-slate-500">Stacking Subframes</dt>
-                          <dd className="mt-0.5 font-mono text-blue-200">
-                            Lights: {activeEntry.lightsCount || "0"} · Darks:{" "}
-                            {activeEntry.darksCount || "0"} · Biases:{" "}
-                            {activeEntry.biasesCount || "0"} · Flats:{" "}
-                            {activeEntry.flatsCount || "0"} · Dark Flats:{" "}
-                            {activeEntry.darkFlatsCount || "0"}
+                        <div>
+                          <dt className="text-slate-500">ISO / Single Exp.</dt>
+                          <dd className="font-mono">
+                            {activeEntry.iso} · {activeEntry.shutterExposure}
                           </dd>
                         </div>
-                      )}
-                    </dl>
-                  </div>
+                        <div>
+                          <dt className="text-slate-500">Integration</dt>
+                          <dd className="font-mono text-blue-200">
+                            {activeEntry.totalIntegrationTime ||
+                              activeEntry.shutterExposure}
+                          </dd>
+                        </div>
+                        {(activeEntry.guideScope || activeEntry.guideCamera) && (
+                          <div className="col-span-2">
+                            <dt className="text-slate-500">Guiding</dt>
+                            <dd className="font-mono">
+                              {[activeEntry.guideScope, activeEntry.guideCamera]
+                                .filter(Boolean)
+                                .join(" / ")}
+                            </dd>
+                          </div>
+                        )}
+                        {activeEntry.mobileSpecs && (
+                          <div className="col-span-2">
+                            <dt className="text-slate-500">Mobile Specs</dt>
+                            <dd className="text-blue-100">
+                              {activeEntry.mobileSpecs}
+                            </dd>
+                          </div>
+                        )}
+                        {activeEntry.isStacked && (
+                          <div className="col-span-2 border-t border-blue-200/10 pt-2">
+                            <dt className="text-slate-500">Subframes</dt>
+                            <dd className="mt-0.5 font-mono text-blue-200">
+                              L: {activeEntry.lightsCount || "0"} · D:{" "}
+                              {activeEntry.darksCount || "0"} · B:{" "}
+                              {activeEntry.biasesCount || "0"} · F:{" "}
+                              {activeEntry.flatsCount || "0"} · DF:{" "}
+                              {activeEntry.darkFlatsCount || "0"}
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
+                    </div>
 
-                  <div className="glass-subtle rounded-xl p-4">
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-blue-300">
-                      Processing Workflow
-                    </p>
-                    <p className="mt-2 font-medium text-white">
-                      Software: {activeEntry.processingSoftware}
-                    </p>
-                    <p className="mt-2 whitespace-pre-wrap leading-relaxed text-[#B8CBE3]">
-                      {activeEntry.processingNotes || "No workflow notes provided."}
+                    <div className="glass-subtle rounded-2xl p-4">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-blue-300">
+                        Processing Workflow
+                      </p>
+                      <p className="mt-2 font-medium text-white">
+                        {activeEntry.processingSoftware}
+                      </p>
+                      <p className="mt-2 whitespace-pre-wrap leading-relaxed text-[#B8CBE3]">
+                        {activeEntry.processingNotes || "—"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="glass flex items-center justify-center rounded-3xl p-14 text-sm text-slate-400 lg:col-span-8">
+                  Select a submission to review.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: SITE MODE & ADMIN TESTING OVERRIDE */}
+        {tab === "MODE" && (
+          <div className="mx-auto max-w-[960px] space-y-6">
+            <div className="glass rounded-3xl p-6 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="icon-glass flex h-10 w-10 items-center justify-center rounded-xl text-blue-200">
+                    <Sliders className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-semibold text-white">
+                      Website Mode
+                    </h2>
+                    <p className="font-mono text-[11px] text-blue-300">
+                      Current: {activeModeLabel}
                     </p>
                   </div>
                 </div>
-              </div>
-            ) : (
-              <div className="card-spotlight-hover flex items-center justify-center rounded-2xl p-14 text-sm text-slate-400 lg:col-span-8">
-                Select a submission from the queue to inspect and verify.
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
-      {/* TAB 2: 5-AREA OFFICIAL JUDGING RUBRIC */}
-      {tab === "JUDGING" && (
-        <div className="mt-8 space-y-6">
-          <div className="glass-subtle flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
-            <label className="text-xs font-medium text-slate-300">
-              Select Entry to Evaluate:
-            </label>
-            <select
-              value={activeEntry?.id ?? ""}
-              onChange={(e) => setSelectedId(e.target.value)}
-              className="rounded-xl border border-blue-200/20 bg-[#001845] px-4 py-2 text-xs text-white focus:outline-none sm:min-w-[340px]"
-            >
-              {allSubmissions
-                .filter((s) => s.status !== "WITHDRAWN")
-                .map((s) => (
-                  <option key={s.id} value={s.id} className="bg-[#001845]">
-                    [{s.status}] {s.entryCode} — {s.title} ({s.photographerName})
-                  </option>
-                ))}
-            </select>
-          </div>
-
-          {!activeEntry || !markDraft ? (
-            <div className="card-spotlight-hover rounded-2xl p-12 text-center text-sm text-slate-400">
-              No submissions available to score yet.
-            </div>
-          ) : (
-            <div className="grid gap-6 lg:grid-cols-12">
-              <div className="card-spotlight-hover rounded-2xl p-6 lg:col-span-5">
-                <img
-                  src={activeEntry.imageUrl}
-                  alt={activeEntry.title}
-                  className="aspect-[4/3] w-full rounded-xl bg-[#030816] object-contain"
-                />
-                <h2 className="mt-4 text-lg font-semibold text-slate-100">
-                  {activeEntry.title}
-                </h2>
-                <p className="mt-1 font-mono text-xs text-slate-400">
-                  {activeEntry.entryCode} · {activeEntry.photographerName}
-                </p>
-                {activeEntry.rawDriveUrl && (
-                  <a
-                    href={activeEntry.rawDriveUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="glass-interactive mt-4 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-blue-200"
+                {siteMode !== null && (
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={() =>
+                      void runAdminPatch(
+                        { action: "mode", siteMode: null },
+                        "Returned to automatic schedule."
+                      )
+                    }
+                    className="glass-subtle rounded-full px-4 py-1.5 text-xs font-medium text-[#9FB5D1] transition-colors hover:border-blue-300/30 hover:text-white disabled:opacity-50"
                   >
-                    Inspect Raw Data on Drive
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
+                    Use Auto Schedule
+                  </button>
                 )}
               </div>
 
-              <div className="card-spotlight-hover rounded-2xl p-6 sm:p-8 lg:col-span-7">
-                <div className="flex items-center justify-between border-b border-blue-200/15 pb-4">
-                  <h3 className="text-lg font-semibold text-slate-100">
-                    Official 5-Area Judging Scorecard
-                  </h3>
-                  <span className="font-mono text-2xl font-bold tabular-nums text-blue-200">
-                    {rubricTotal} / 100
-                  </span>
-                </div>
-
-                <div className="mt-6 space-y-5">
-                  {(
-                    [
-                      ["technicalQuality", JUDGING_RUBRIC[0]],
-                      ["processingSkill", JUDGING_RUBRIC[1]],
-                      ["compositionAesthetics", JUDGING_RUBRIC[2]],
-                      ["scientificValue", JUDGING_RUBRIC[3]],
-                      ["workflowAuthenticity", JUDGING_RUBRIC[4]],
-                    ] as const
-                  ).map(([field, meta]) => (
-                    <div key={field}>
-                      <div className="flex justify-between text-xs">
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                {SITE_MODES.map((mode) => {
+                  const active = siteMode === mode.id;
+                  const Icon = mode.icon;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={() =>
+                        void runAdminPatch(
+                          { action: "mode", siteMode: mode.id },
+                          `Website mode set to ${mode.label}.`
+                        )
+                      }
+                      className={`flex items-start justify-between gap-4 rounded-2xl border p-5 text-left transition-colors duration-200 disabled:opacity-50 ${
+                        active
+                          ? "border-blue-300/50 bg-blue-500/15 text-white"
+                          : "glass-subtle text-slate-200 hover:border-blue-300/25"
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="icon-glass flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-blue-200">
+                          <Icon className="h-4 w-4" />
+                        </div>
                         <div>
-                          <span className="font-medium text-slate-200">
-                            {meta.title}
-                          </span>
-                          <p className="mt-0.5 text-[11px] text-[#7E98B8]">
-                            {meta.focus}
+                          <p className="text-sm font-semibold text-white">
+                            {mode.label}
+                          </p>
+                          <p className="mt-1 text-xs text-[#9FB5D1]">
+                            {mode.summary}
                           </p>
                         </div>
-                        <span className="shrink-0 pl-4 font-mono text-blue-300">
-                          {markDraft[field]} / {meta.maxPoints}
-                        </span>
                       </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={meta.maxPoints}
-                        value={markDraft[field]}
-                        onChange={(e) =>
-                          setMarkDraft((prev) =>
-                            prev
-                              ? { ...prev, [field]: Number(e.target.value) }
-                              : prev
-                          )
-                        }
-                        className="mt-2 w-full accent-blue-300"
-                      />
-                    </div>
-                  ))}
+                      {active && (
+                        <span className="shrink-0 rounded-full bg-blue-400/20 px-2.5 py-0.5 font-mono text-[10px] text-blue-200">
+                          Active
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-                  <div>
-                    <label className="block text-xs text-slate-300">
-                      Judge Feedback (Optional)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={markDraft.comments}
-                      onChange={(e) =>
-                        setMarkDraft((prev) =>
-                          prev ? { ...prev, comments: e.target.value } : prev
-                        )
-                      }
-                      className="glass-subtle mt-1.5 w-full rounded-xl px-3.5 py-2 text-xs text-slate-100 focus:outline-none"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={actionBusy}
-                    onClick={() =>
-                      void runAdminPatch(
-                        { action: "score", mark: markDraft },
-                        `Saved marksheet (${rubricTotal}/100) for ${activeEntry.entryCode}.`
-                      )
-                    }
-                    className="cta-primary inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-semibold disabled:opacity-50"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    Save Judge Marksheet
-                  </button>
+            {/* Admin Submission Validation Override */}
+            <div className="glass flex flex-col justify-between gap-4 rounded-3xl p-6 sm:flex-row sm:items-center sm:p-8">
+              <div className="flex items-start gap-3.5">
+                <div className="icon-glass flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-amber-200">
+                  <ShieldAlert className="h-4 w-4" />
                 </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 3: PORTAL CONTROLS, PHASE OVERRIDE & CMS */}
-      {tab === "CONTROLS" && isAdmin && (
-        <div className="mt-8 grid gap-8 lg:grid-cols-2">
-          {/* Phase Override for Feature Testing */}
-          <div className="card-spotlight-hover space-y-5 rounded-2xl p-7">
-            <div className="flex items-center gap-2.5">
-              <Sliders className="h-5 w-5 text-blue-300" />
-              <h2 className="text-lg font-semibold text-slate-100">
-                Competition Phase Override (Testing &amp; Operations)
-              </h2>
-            </div>
-            <p className="text-xs leading-relaxed text-[#9FB5D1]">
-              Override the live competition phase to test submission intake,
-              editing, voting, or results visibility at any time. Select{" "}
-              <strong className="text-white">
-                Submissions Open (Test Mode)
-              </strong>{" "}
-              to test creating/editing submissions immediately before December
-              14, 2026, and switch back to{" "}
-              <strong className="text-white">Auto (Live Schedule)</strong>{" "}
-              before launch.
-            </p>
-
-            <div className="space-y-2">
-              {PHASE_OPTIONS.map((opt) => {
-                const active = (phaseOverride ?? "") === opt.value;
-                return (
-                  <button
-                    key={opt.value || "AUTO"}
-                    type="button"
-                    disabled={actionBusy}
-                    onClick={() =>
-                      void runAdminPatch(
-                        {
-                          action: "phase",
-                          phaseOverride: opt.value || null,
-                        },
-                        `Competition phase set to: ${opt.label}.`
-                      )
-                    }
-                    className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-xs transition-colors disabled:opacity-50 ${
-                      active
-                        ? "border-blue-300/55 bg-blue-500/20 text-white"
-                        : "glass-subtle text-slate-300 hover:border-blue-300/30"
-                    }`}
-                  >
-                    <div>
-                      <p className="font-semibold">{opt.label}</p>
-                      <p className="mt-0.5 text-[11px] text-[#8FA8C8]">
-                        {opt.hint}
-                      </p>
-                    </div>
-                    {active && (
-                      <span className="rounded-full bg-blue-400/25 px-2.5 py-0.5 font-mono text-[10px] text-blue-200">
-                        Active
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Announcements & Webinars */}
-          <div className="space-y-6">
-            <div className="card-spotlight-hover space-y-4 rounded-2xl p-7">
-              <h2 className="text-lg font-semibold text-slate-100">
-                Publish Announcement ({announcements.length})
-              </h2>
-              <input
-                value={annTitle}
-                onChange={(e) => setAnnTitle(e.target.value)}
-                placeholder="Update headline"
-                className="glass-subtle w-full rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none"
-              />
-              <textarea
-                rows={3}
-                value={annBody}
-                onChange={(e) => setAnnBody(e.target.value)}
-                placeholder="Announcement details..."
-                className="glass-subtle w-full rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none"
-              />
-              <div className="flex items-center justify-between gap-4">
-                <select
-                  value={annTag}
-                  onChange={(e) => setAnnTag(e.target.value as typeof annTag)}
-                  className="glass-subtle rounded-xl px-3.5 py-2 text-xs text-slate-200"
-                >
-                  <option value="SUBMISSIONS" className="bg-[#001845]">
-                    Submissions
-                  </option>
-                  <option value="WEBINARS" className="bg-[#001845]">
-                    Webinars
-                  </option>
-                  <option value="JUDGING" className="bg-[#001845]">
-                    Judging
-                  </option>
-                  <option value="RESULTS" className="bg-[#001845]">
-                    Results
-                  </option>
-                </select>
-
-                <button
-                  type="button"
-                  disabled={actionBusy}
-                  onClick={async () => {
-                    if (!annTitle.trim() || !annBody.trim()) return;
-                    const res = await runAdminPatch(
-                      {
-                        action: "announcement",
-                        title: annTitle.trim(),
-                        body: annBody.trim(),
-                        tag: annTag,
-                        isPinned: false,
-                      },
-                      "Announcement published."
-                    );
-                    if (res) {
-                      setAnnTitle("");
-                      setAnnBody("");
-                    }
-                  }}
-                  className="cta-primary rounded-full px-6 py-2.5 text-xs font-semibold disabled:opacity-50"
-                >
-                  Publish Update
-                </button>
-              </div>
-            </div>
-
-            <div className="card-spotlight-hover space-y-4 rounded-2xl p-7">
-              <h2 className="text-lg font-semibold text-slate-100">
-                Webinar Status &amp; Zoom Links
-              </h2>
-              {webinars.map((w) => (
-                <div
-                  key={w.id}
-                  className="glass-subtle space-y-2.5 rounded-xl p-4"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-medium text-slate-100">
-                      {w.moduleCode}: {w.title}
-                    </p>
-                    <select
-                      value={w.status}
-                      onChange={(e) =>
-                        void runAdminPatch(
-                          {
-                            action: "webinar",
-                            id: w.id,
-                            patch: { status: e.target.value },
-                          },
-                          `Updated ${w.moduleCode} status.`
-                        )
-                      }
-                      className="rounded-lg bg-[#001845] px-2.5 py-1 text-xs text-blue-200"
+                <div>
+                  <h2 className="text-base font-semibold text-white">
+                    Submission Form Validation Override
+                  </h2>
+                  <p className="mt-1 text-xs text-[#9FB5D1]">
+                    Bypass image type, resolution, size, date, Drive link, and
+                    quota checks on{" "}
+                    <Link
+                      href="/submit"
+                      className="text-blue-300 hover:text-white"
                     >
-                      <option value="UPCOMING">Upcoming</option>
-                      <option value="LIVE">Live Now</option>
-                      <option value="RECORDED">Recorded</option>
-                    </select>
-                  </div>
-                  <input
-                    defaultValue={w.zoomUrl ?? ""}
-                    onBlur={(e) =>
-                      void runAdminPatch(
-                        {
-                          action: "webinar",
-                          id: w.id,
-                          patch: { zoomUrl: e.target.value.trim() },
-                        },
-                        `Saved Zoom URL for ${w.moduleCode}.`
-                      )
-                    }
-                    placeholder="Paste official Zoom Join URL (saves on blur)"
-                    className="w-full rounded-lg border border-blue-200/15 bg-[#001233]/80 px-3 py-1.5 font-mono text-xs text-slate-300"
-                  />
+                      /submit
+                    </Link>{" "}
+                    for admin testing.
+                  </p>
                 </div>
-              ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={toggleFormOverride}
+                className={`shrink-0 rounded-full border px-5 py-2.5 text-xs font-semibold transition-colors ${
+                  formOverride
+                    ? "border-amber-300/50 bg-amber-400/20 text-amber-100 hover:bg-amber-400/30"
+                    : "glass-interactive text-white"
+                }`}
+              >
+                {formOverride ? "Override ON" : "Enable Override"}
+              </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

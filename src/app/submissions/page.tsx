@@ -290,7 +290,7 @@ export default function SubmissionsDashboardPage() {
             </div>
 
             <div className="grid gap-5 md:grid-cols-2">
-              <div className="card-spotlight-hover flex flex-col justify-between rounded-3xl p-7">
+              <div className="glass flex flex-col justify-between rounded-3xl p-7 transition-colors duration-300 hover:border-blue-300/25">
                 <div>
                   <div className="flex items-center gap-3">
                     <div className="icon-glass flex h-10 w-10 items-center justify-center rounded-xl text-blue-200">
@@ -321,7 +321,7 @@ export default function SubmissionsDashboardPage() {
                 </Link>
               </div>
 
-              <div className="card-spotlight-hover flex flex-col justify-between rounded-3xl p-7">
+              <div className="glass flex flex-col justify-between rounded-3xl p-7 transition-colors duration-300 hover:border-blue-300/25">
                 <div>
                   <div className="flex items-center gap-3">
                     <div className="icon-glass flex h-10 w-10 items-center justify-center rounded-xl text-blue-200">
@@ -356,7 +356,7 @@ export default function SubmissionsDashboardPage() {
         ) : (
           <div className="space-y-6">
             {/* Overall Track Quota Summary Card */}
-            <div className="card-spotlight-hover rounded-3xl p-6 sm:p-8">
+            <div className="glass rounded-3xl p-6 transition-colors duration-300 hover:border-blue-300/25 sm:p-8">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-3.5">
                   <div className="icon-glass flex h-11 w-11 items-center justify-center rounded-2xl text-blue-200">
@@ -624,7 +624,7 @@ export default function SubmissionsDashboardPage() {
               Loading your entries...
             </div>
           ) : filteredSubmissions.length === 0 ? (
-            <div className="card-spotlight-hover rounded-3xl p-12 text-center">
+            <div className="glass rounded-3xl p-12 text-center transition-colors duration-300 hover:border-blue-300/25">
               <FolderKanban className="mx-auto h-9 w-9 text-blue-300/80" />
               <h3 className="mt-4 text-base font-semibold text-white">
                 No Entries in This View
@@ -666,7 +666,7 @@ export default function SubmissionsDashboardPage() {
                 return (
                   <article
                     key={entry.id}
-                    className="card-spotlight-hover card-spotlight-soft overflow-hidden rounded-3xl p-4 sm:p-5"
+                    className="glass-subtle overflow-hidden rounded-3xl p-4 transition-colors duration-300 hover:border-blue-300/25 sm:p-5"
                   >
                     <div className="grid gap-5 md:grid-cols-12 md:items-center">
                       {/* Thumbnail */}
@@ -750,7 +750,8 @@ export default function SubmissionsDashboardPage() {
                         {/* Actions Row */}
                         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-blue-200/10 pt-3">
                           <div className="flex flex-wrap items-center gap-2">
-                            {entry.status !== "WITHDRAWN" && (
+                            {phaseInfo.submissionsAccepting &&
+                              entry.status !== "WITHDRAWN" && (
                               <Link
                                 href={`/submit?edit=${entry.id}`}
                                 className="glass-interactive inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-white"
@@ -784,7 +785,8 @@ export default function SubmissionsDashboardPage() {
                             )}
                           </div>
 
-                          {entry.status !== "WITHDRAWN" && (
+                          {phaseInfo.submissionsAccepting &&
+                            entry.status !== "WITHDRAWN" && (
                             <div>
                               {confirmWithdrawId === entry.id ? (
                                 <div className="flex items-center gap-2">

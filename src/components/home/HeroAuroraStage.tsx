@@ -5,44 +5,23 @@ import Link from "next/link";
 import { ArrowRight, BookOpen, ChevronDown } from "lucide-react";
 import { FadeIn } from "@/components/motion/MotionPrimitives";
 import { LuminaLogoGlow } from "@/components/home/LuminaLogoGlow";
+import { getCompetitionPhase } from "@/lib/competition/phase";
+import { useLumina } from "@/lib/data/store";
 
-const SUBMISSIONS_OPEN_ISO = "2026-12-14T00:00:00+05:30";
-const SUBMISSIONS_CLOSE_ISO = "2026-12-31T23:59:59+05:30";
-
-function getCountdownState(now: Date) {
-  const nowMs = now.getTime();
-  const openMs = Date.parse(SUBMISSIONS_OPEN_ISO);
-  const closeMs = Date.parse(SUBMISSIONS_CLOSE_ISO);
-
-  let label = "Submissions Opening in";
-  let diff = 0;
-
-  if (nowMs < openMs) {
-    label = "Submissions Opening in";
-    diff = openMs - nowMs;
-  } else if (nowMs <= closeMs) {
-    label = "Submissions Closing in";
-    diff = closeMs - nowMs;
-  } else {
-    label = "Submissions Closed";
-    diff = 0;
-  }
-
-  const totalSeconds = Math.floor(Math.max(0, diff) / 1000);
+function getCountdownUnits(targetIso: string | null, now: Date) {
+  const diff = targetIso ? Math.max(0, Date.parse(targetIso) - now.getTime()) : 0;
+  const totalSeconds = Math.floor(diff / 1000);
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
 
-  return {
-    label,
-    units: [
-      { label: "Days", value: String(days).padStart(2, "0") },
-      { label: "Hours", value: String(hours).padStart(2, "0") },
-      { label: "Minutes", value: String(minutes).padStart(2, "0") },
-      { label: "Seconds", value: String(seconds).padStart(2, "0") },
-    ],
-  };
+  return [
+    { label: "Days", value: String(days).padStart(2, "0") },
+    { label: "Hours", value: String(hours).padStart(2, "0") },
+    { label: "Minutes", value: String(minutes).padStart(2, "0") },
+    { label: "Seconds", value: String(seconds).padStart(2, "0") },
+  ];
 }
 
 // Deterministic starfield grouped into 1 static layer + 3 gentle twinkle groups
@@ -75,6 +54,7 @@ const STAR_GROUPS = (() => {
 })();
 
 export function HeroAuroraStage() {
+  const { phaseOverride } = useLumina();
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -83,8 +63,12 @@ export function HeroAuroraStage() {
     return () => window.clearInterval(id);
   }, []);
 
-  const countdown = now
-    ? getCountdownState(now)
+  const phaseInfo = now ? getCompetitionPhase(now, phaseOverride) : null;
+  const countdown = phaseInfo && now
+    ? {
+        label: phaseInfo.countdownLabel,
+        units: getCountdownUnits(phaseInfo.countdownTargetIso, now),
+      }
     : {
         label: "Submissions Countdown",
         units: [
@@ -94,6 +78,10 @@ export function HeroAuroraStage() {
           { label: "Seconds", value: "--" },
         ],
       };
+
+  const primaryCta = phaseInfo
+    ? { href: phaseInfo.ctaHref, label: phaseInfo.ctaLabel }
+    : { href: "/submit", label: "Submit Photograph" };
 
   return (
     <section className="relative -mt-20 overflow-hidden pb-16 pt-40 sm:-mt-24 sm:pt-52">
@@ -317,10 +305,10 @@ export function HeroAuroraStage() {
         <FadeIn immediate delay={0.18} yOffset={14}>
           <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
             <Link
-              href="/submit"
+              href={primaryCta.href}
               className="cta-primary inline-flex h-12 w-[252px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-sm font-semibold"
             >
-              Submit Photograph
+              {primaryCta.label}
               <ArrowRight className="h-4 w-4 shrink-0" />
             </Link>
 

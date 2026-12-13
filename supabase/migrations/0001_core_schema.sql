@@ -258,15 +258,28 @@ DECLARE
   v_seq BIGINT;
   v_track_tag TEXT;
   v_cat_tag TEXT;
+  v_is_admin_bypass BOOLEAN := false;
 BEGIN
+  IF auth.uid() IS NULL THEN
+    v_is_admin_bypass := true;
+  ELSE
+    SELECT EXISTS (
+      SELECT 1 FROM public.user_roles WHERE user_id = auth.uid() AND role = 'admin'
+    ) INTO v_is_admin_bypass;
+  END IF;
+
   SELECT phase_override, submissions_open_at, submissions_close_at
   INTO v_phase_override, v_open_at, v_close_at
   FROM public.competition_settings WHERE id = 1;
 
-  IF v_phase_override IS DISTINCT FROM 'SUBMISSIONS_OPEN'
-     AND v_phase_override IS DISTINCT FROM 'CLOSING_SOON'
-     AND (now() < v_open_at OR now() > v_close_at) THEN
-    RAISE EXCEPTION 'Submissions are currently closed outside the official competition window.';
+  IF NOT v_is_admin_bypass THEN
+    IF v_phase_override IS NOT NULL THEN
+      IF v_phase_override NOT IN ('SUBMISSIONS_OPEN', 'CLOSING_SOON') THEN
+        RAISE EXCEPTION 'Submissions are currently closed.';
+      END IF;
+    ELSIF now() < v_open_at OR now() > v_close_at THEN
+      RAISE EXCEPTION 'Submissions are currently closed outside the official competition window.';
+    END IF;
   END IF;
 
   SELECT date_of_birth, locked_track
@@ -279,35 +292,37 @@ BEGIN
     RAISE EXCEPTION 'Competitor profile must exist before creating a submission.';
   END IF;
 
-  IF NEW.track = 'YOUNG' AND v_dob < DATE '2008-01-01' THEN
-    RAISE EXCEPTION 'Competitor exceeds the Young Competition age limit (18 & below as of Dec 31, 2026).';
-  END IF;
-
-  IF v_locked IS NOT NULL AND v_locked <> NEW.track THEN
-    RAISE EXCEPTION 'Competitor is already locked to the % track.', v_locked;
-  END IF;
-
-  IF NEW.track = 'YOUNG' THEN
-    SELECT COUNT(*) INTO v_count
-    FROM public.submissions
-    WHERE competitor_id = NEW.competitor_id AND status <> 'WITHDRAWN';
-
-    IF v_count >= 5 THEN
-      RAISE EXCEPTION 'Young Competition limit reached (maximum 5 entries per competitor).';
-    END IF;
-  ELSE
-    IF NEW.category = 'YOUNG_GENERAL' THEN
-      RAISE EXCEPTION 'Open Competition entries must select an official Open category.';
+  IF NOT v_is_admin_bypass THEN
+    IF NEW.track = 'YOUNG' AND v_dob < DATE '2008-01-01' THEN
+      RAISE EXCEPTION 'Competitor exceeds the Young Competition age limit (18 & below as of Dec 31, 2026).';
     END IF;
 
-    SELECT COUNT(*) INTO v_count
-    FROM public.submissions
-    WHERE competitor_id = NEW.competitor_id
-      AND category = NEW.category
-      AND status <> 'WITHDRAWN';
+    IF v_locked IS NOT NULL AND v_locked <> NEW.track THEN
+      RAISE EXCEPTION 'Competitor is already locked to the % track.', v_locked;
+    END IF;
 
-    IF v_count >= 3 THEN
-      RAISE EXCEPTION 'Open Competition category limit reached (maximum 3 entries per category).';
+    IF NEW.track = 'YOUNG' THEN
+      SELECT COUNT(*) INTO v_count
+      FROM public.submissions
+      WHERE competitor_id = NEW.competitor_id AND status <> 'WITHDRAWN';
+
+      IF v_count >= 5 THEN
+        RAISE EXCEPTION 'Young Competition limit reached (maximum 5 entries per competitor).';
+      END IF;
+    ELSE
+      IF NEW.category = 'YOUNG_GENERAL' THEN
+        RAISE EXCEPTION 'Open Competition entries must select an official Open category.';
+      END IF;
+
+      SELECT COUNT(*) INTO v_count
+      FROM public.submissions
+      WHERE competitor_id = NEW.competitor_id
+        AND category = NEW.category
+        AND status <> 'WITHDRAWN';
+
+      IF v_count >= 3 THEN
+        RAISE EXCEPTION 'Open Competition category limit reached (maximum 3 entries per category).';
+      END IF;
     END IF;
   END IF;
 
@@ -374,9 +389,11 @@ BEGIN
   INTO v_phase_override, v_open_at, v_close_at
   FROM public.competition_settings WHERE id = 1;
 
-  IF v_phase_override IS DISTINCT FROM 'SUBMISSIONS_OPEN'
-     AND v_phase_override IS DISTINCT FROM 'CLOSING_SOON'
-     AND (now() < v_open_at OR now() > v_close_at) THEN
+  IF v_phase_override IS NOT NULL THEN
+    IF v_phase_override NOT IN ('SUBMISSIONS_OPEN', 'CLOSING_SOON') THEN
+      RAISE EXCEPTION 'Submissions are locked while the portal is closed.';
+    END IF;
+  ELSIF now() < v_open_at OR now() > v_close_at THEN
     RAISE EXCEPTION 'Submissions are locked after the portal closes.';
   END IF;
 

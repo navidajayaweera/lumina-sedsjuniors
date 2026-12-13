@@ -17,6 +17,8 @@ import {
   FolderKanban,
   HardDrive,
   Loader2,
+  Lock,
+  ShieldAlert,
   Upload,
 } from "lucide-react";
 import {
@@ -27,6 +29,7 @@ import {
   type OpenCategory,
   type SubmissionCategory,
 } from "@/lib/competition/constants";
+import { getCompetitionPhase } from "@/lib/competition/phase";
 import {
   isEligibleForYoungTrack,
   meetsFullHdResolution,
@@ -43,6 +46,8 @@ import { useLumina } from "@/lib/data/store";
 import type { GallerySubmission } from "@/lib/data/types";
 import { AuthPanel } from "@/components/auth/AuthPanel";
 import { FLUID_EASE } from "@/components/motion/MotionPrimitives";
+
+const ADMIN_OVERRIDE_STORAGE_KEY = "lumina_admin_validation_override";
 
 const STEP_TITLES = [
   "Competitor",
@@ -76,18 +81,104 @@ function readImageDimensions(
   });
 }
 
+async function convertFileToJpegForTesting(file: File): Promise<File> {
+  if (
+    (file.type === "image/jpeg" || /\.jpe?g$/i.test(file.name)) &&
+    file.size <= 4 * 1024 * 1024
+  ) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 2400;
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        URL.revokeObjectURL(url);
+        resolve(file);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      canvas.toBlob(
+        (blob) => {
+          URL.revokeObjectURL(url);
+          if (!blob) {
+            resolve(file);
+            return;
+          }
+          const baseName = file.name.replace(/\.[^.]+$/, "") || "test-upload";
+          resolve(new File([blob], `${baseName}.jpg`, { type: "image/jpeg" }));
+        },
+        "image/jpeg",
+        0.85
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}
+
 function SubmitWizardContent() {
   const searchParams = useSearchParams();
   const {
     user,
+    userRole,
     authLoading,
     schemaReady,
     competitorProfile,
     mySubmissions,
+    phaseOverride,
     submitEntry,
     updateEntry,
+    refreshData,
     getMyQuota,
   } = useLumina();
+
+  const [isAdminSession, setIsAdminSession] = useState(false);
+  const [adminBypass, setAdminBypass] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/auth", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!active) return;
+        const authed = Boolean(data.authenticated) || userRole === "admin";
+        setIsAdminSession(authed);
+        if (authed && typeof window !== "undefined") {
+          setAdminBypass(
+            window.localStorage.getItem(ADMIN_OVERRIDE_STORAGE_KEY) === "true"
+          );
+        }
+      })
+      .catch(() => {
+        if (active && userRole === "admin") setIsAdminSession(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [userRole]);
+
+  const toggleAdminBypass = () => {
+    const next = !adminBypass;
+    setAdminBypass(next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(ADMIN_OVERRIDE_STORAGE_KEY, String(next));
+    }
+  };
+
+  const phaseInfo = getCompetitionPhase(new Date(), phaseOverride);
 
   const editId = searchParams.get("edit");
   const editingEntry = useMemo(
@@ -137,7 +228,6 @@ function SubmitWizardContent() {
     },
   });
 
-  // Sync authenticated user email & existing competitor profile from Supabase
   useEffect(() => {
     if (user?.email) {
       form1.setValue("email", user.email);
@@ -154,7 +244,6 @@ function SubmitWizardContent() {
     }
   }, [user, competitorProfile, form1]);
 
-  // Clean up object URL on unmount/change
   useEffect(() => {
     return () => {
       if (previewUrl && previewUrl.startsWith("blob:")) {
@@ -171,13 +260,14 @@ function SubmitWizardContent() {
   const lockedTrack = editingEntry?.track ?? trackQuota.lockedTrack;
 
   useEffect(() => {
-    if (lockedTrack && watchedTrack !== lockedTrack) {
+    if (!adminBypass && lockedTrack && watchedTrack !== lockedTrack) {
       form1.setValue("track", lockedTrack);
     }
-  }, [lockedTrack, watchedTrack, form1]);
+  }, [adminBypass, lockedTrack, watchedTrack, form1]);
 
   useEffect(() => {
     if (
+      !adminBypass &&
       watchedDob &&
       !youngEligible &&
       watchedTrack === "YOUNG" &&
@@ -185,7 +275,7 @@ function SubmitWizardContent() {
     ) {
       form1.setValue("track", "OPEN");
     }
-  }, [watchedDob, youngEligible, watchedTrack, lockedTrack, form1]);
+  }, [adminBypass, watchedDob, youngEligible, watchedTrack, lockedTrack, form1]);
 
   const defaultCategory: SubmissionCategory =
     watchedTrack === "YOUNG"
@@ -266,7 +356,6 @@ function SubmitWizardContent() {
     resolver: zodResolver(step4EthicsSchema),
   });
 
-  // Hydrate all fields when editing an existing entry
   useEffect(() => {
     if (!editingEntry || hydratedEditId === editingEntry.id) return;
     setHydratedEditId(editingEntry.id);
@@ -329,8 +418,12 @@ function SubmitWizardContent() {
     if (!file) return;
 
     setProcessedFile(file);
-    form3.setValue("processedFileName", file.name, { shouldValidate: true });
-    form3.setValue("processedFileSize", file.size, { shouldValidate: true });
+    form3.setValue("processedFileName", file.name, {
+      shouldValidate: !adminBypass,
+    });
+    form3.setValue("processedFileSize", file.size, {
+      shouldValidate: !adminBypass,
+    });
 
     if (previewUrl && previewUrl.startsWith("blob:")) {
       URL.revokeObjectURL(previewUrl);
@@ -341,9 +434,15 @@ function SubmitWizardContent() {
     const dims = await readImageDimensions(file);
     if (dims) {
       setImgDims(dims);
-      form3.setValue("imageWidth", dims.width, { shouldValidate: true });
-      form3.setValue("imageHeight", dims.height, { shouldValidate: true });
-      await form3.trigger("processedFileName");
+      form3.setValue("imageWidth", dims.width, {
+        shouldValidate: !adminBypass,
+      });
+      form3.setValue("imageHeight", dims.height, {
+        shouldValidate: !adminBypass,
+      });
+      if (!adminBypass) {
+        await form3.trigger("processedFileName");
+      }
     }
 
     try {
@@ -374,58 +473,81 @@ function SubmitWizardContent() {
         }
       }
     } catch {
-      // EXIF parsing optional when metadata is stripped from exported JPEG
+      // EXIF parsing optional
     }
   };
 
-  const onNext1 = form1.handleSubmit(() => setStep(2));
-  const onNext2 = form2.handleSubmit(() => {
-    if (catQuota.used >= catQuota.limit) {
-      form2.setError("category", {
-        message:
-          "You have reached the entry limit for this track/category. Manage or withdraw an existing entry in My Submissions.",
-      });
+  const onNext1 = (e: React.FormEvent) => {
+    if (isAdminSession && adminBypass) {
+      e.preventDefault();
+      setStep(2);
       return;
     }
-    setStep(3);
-  });
+    void form1.handleSubmit(() => setStep(2))(e);
+  };
 
-  const onNext3 = form3.handleSubmit((v3) => {
-    if (!editingEntry && !processedFile) {
-      form3.setError("processedFileName", {
-        message: "Upload your final processed JPEG image (.jpg or .jpeg).",
-      });
+  const onNext2 = (e: React.FormEvent) => {
+    if (isAdminSession && adminBypass) {
+      e.preventDefault();
+      setStep(3);
       return;
     }
-    if (watchedMobileOptIn && (!v3.mobileSpecs || v3.mobileSpecs.trim().length < 8)) {
-      form3.setError("mobileSpecs", {
-        message:
-          "Best Mobile Photograph opt-in requires complete mobile device specifications (model, sensor/lens, camera app/pro mode).",
-      });
-      return;
-    }
-    if (
-      watchedAstroOptIn &&
-      v3.processingNotes.trim().length < 60
-    ) {
-      form3.setError("processingNotes", {
-        message:
-          "Best Astroprocessor opt-in requires a comprehensive breakdown of pre-processing and post-processing steps (at least 60 characters).",
-      });
-      return;
-    }
-    setStep(4);
-  });
+    void form2.handleSubmit(() => {
+      if (catQuota.used >= catQuota.limit) {
+        form2.setError("category", {
+          message:
+            "You have reached the entry limit for this track/category. Manage or withdraw an existing entry in My Submissions.",
+        });
+        return;
+      }
+      setStep(3);
+    })(e);
+  };
 
-  const onSubmitFinal = form4.handleSubmit(async () => {
+  const onNext3 = (e: React.FormEvent) => {
+    if (isAdminSession && adminBypass) {
+      e.preventDefault();
+      setStep(4);
+      return;
+    }
+    void form3.handleSubmit((v3) => {
+      if (!editingEntry && !processedFile) {
+        form3.setError("processedFileName", {
+          message: "Upload your final processed JPEG image (.jpg or .jpeg).",
+        });
+        return;
+      }
+      if (
+        watchedMobileOptIn &&
+        (!v3.mobileSpecs || v3.mobileSpecs.trim().length < 8)
+      ) {
+        form3.setError("mobileSpecs", {
+          message:
+            "Best Mobile Photograph opt-in requires complete mobile device specifications.",
+        });
+        return;
+      }
+      if (watchedAstroOptIn && v3.processingNotes.trim().length < 60) {
+        form3.setError("processingNotes", {
+          message:
+            "Best Astroprocessor opt-in requires a comprehensive workflow breakdown (at least 60 characters).",
+        });
+        return;
+      }
+      setStep(4);
+    })(e);
+  };
+
+  const executeFinalSubmission = async () => {
+    const useOverride = isAdminSession && adminBypass;
     if (!editingEntry && !processedFile) {
-      setSubmitError("Your final processed JPEG photograph is required.");
+      setSubmitError("Select an image file before submitting.");
       return;
     }
 
     setSubmitError(null);
     setSubmitting(true);
-    setUploadProgress(5);
+    setUploadProgress(10);
     setUploadStage(
       editingEntry ? "Preparing update..." : "Preparing submission..."
     );
@@ -482,6 +604,72 @@ function SubmitWizardContent() {
         processingNotes: v3.processingNotes,
       };
 
+      if (useOverride) {
+        setUploadStage("Submitting with Admin Validation Override...");
+        setUploadProgress(40);
+        const fd = new FormData();
+        fd.append(
+          "payload",
+          JSON.stringify({
+            submissionId: editingEntry?.id ?? null,
+            profile: profilePayload,
+            entry: entryPayload,
+            imageWidth: imgDims?.width,
+            imageHeight: imgDims?.height,
+          })
+        );
+        if (processedFile) {
+          const uploadFile = await convertFileToJpegForTesting(processedFile);
+          fd.append("file", uploadFile);
+        }
+
+        const res = await fetch("/api/admin/test-submit", {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Admin test submission failed.");
+        }
+        setUploadProgress(100);
+        await refreshData();
+        setWasEdit(Boolean(editingEntry));
+        setReceipt({
+          id: data.submission.id,
+          entryCode: data.submission.entryCode,
+          photographerName: profilePayload.fullName || "Admin Test Competitor",
+          affiliation: profilePayload.affiliation || "",
+          district: profilePayload.district || "Colombo",
+          track: data.submission.track,
+          category: entryPayload.category,
+          subjectTag: entryPayload.subjectTag,
+          title: data.submission.title,
+          description: entryPayload.description,
+          captureDate: entryPayload.captureDate || "2026-12-15",
+          captureLocation: entryPayload.captureLocation || "Colombo",
+          skyConditions: entryPayload.skyConditions,
+          mostPopularOptIn: entryPayload.mostPopularOptIn,
+          isMobileCapture: entryPayload.isMobileCapture,
+          astroprocessorOptIn: entryPayload.astroprocessorOptIn,
+          imageUrl: data.submission.imageUrl,
+          rawDriveUrl: data.submission.rawDriveUrl,
+          cameraModel: entryPayload.cameraModel,
+          opticsModel: entryPayload.opticsModel,
+          focalLengthMm: entryPayload.focalLengthMm,
+          mountTracker: entryPayload.mountTracker,
+          iso: entryPayload.iso,
+          shutterExposure: entryPayload.shutterExposure,
+          totalIntegrationTime: entryPayload.totalIntegrationTime,
+          apertureF: entryPayload.apertureF,
+          isStacked: entryPayload.isStacked,
+          processingSoftware: entryPayload.processingSoftware,
+          processingNotes: entryPayload.processingNotes,
+          status: "PENDING_VERIFICATION",
+          votes: 0,
+        });
+        return;
+      }
+
       const saved = editingEntry
         ? await updateEntry(editingEntry.id, {
             profile: profilePayload,
@@ -517,13 +705,86 @@ function SubmitWizardContent() {
     } finally {
       setSubmitting(false);
     }
-  });
+  };
+
+  const onSubmitFinal = (e: React.FormEvent) => {
+    if (isAdminSession && adminBypass) {
+      e.preventDefault();
+      void executeFinalSubmission();
+      return;
+    }
+    void form4.handleSubmit(() => void executeFinalSubmission())(e);
+  };
 
   if (authLoading) {
     return (
-      <div className="mx-auto flex max-w-[820px] items-center justify-center gap-2 px-4 py-28 text-sm text-slate-300">
+      <div className="mx-auto flex max-w-[840px] items-center justify-center gap-2 px-4 py-28 text-sm text-slate-300">
         <Loader2 className="h-4 w-4 animate-spin text-blue-300" />
         Checking account session...
+      </div>
+    );
+  }
+
+  if (!phaseInfo.submissionsAccepting && !(isAdminSession && adminBypass)) {
+    return (
+      <div className="pb-16">
+        <section className="relative -mt-20 overflow-hidden px-4 pb-8 pt-32 sm:-mt-24 sm:px-6 sm:pt-36">
+          <div
+            aria-hidden="true"
+            className="hero-aurora pointer-events-none absolute inset-x-0 top-0 h-[340px] opacity-55"
+          />
+          <div className="relative mx-auto max-w-[720px] text-center">
+            <h1 className="text-4xl font-bold tracking-[-0.03em] text-white sm:text-5xl">
+              Submission <span className="text-[#7E98B8]">Portal</span>
+            </h1>
+          </div>
+        </section>
+
+        <div className="mx-auto max-w-[640px] space-y-4 px-4 sm:px-6">
+          {isAdminSession && (
+            <div className="glass-subtle flex flex-wrap items-center justify-between gap-3 rounded-2xl border-amber-400/30 px-4 py-3 text-xs">
+              <span className="inline-flex items-center gap-2 text-amber-200">
+                <ShieldAlert className="h-4 w-4" />
+                Admin Mode active — site is currently in{" "}
+                <strong>{phaseInfo.label}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={toggleAdminBypass}
+                className="rounded-full border border-amber-400/40 bg-amber-400/15 px-3.5 py-1.5 font-semibold text-amber-100 transition-colors hover:bg-amber-400/25"
+              >
+                Enable Testing Override
+              </button>
+            </div>
+          )}
+
+          <div className="glass rounded-3xl p-8 text-center sm:p-10">
+            <Lock className="mx-auto h-9 w-9 text-blue-300" />
+            <h2 className="mt-4 text-xl font-semibold text-white">
+              {phaseInfo.label}
+            </h2>
+            <p className="mx-auto mt-2 max-w-md text-sm text-[#9FB5D1]">
+              {phaseInfo.headline}
+            </p>
+            <div className="mt-7 flex flex-wrap justify-center gap-3">
+              <Link
+                href={phaseInfo.ctaHref}
+                className="cta-primary inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-semibold"
+              >
+                {phaseInfo.ctaLabel}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              {user && (
+                <Link
+                  href="/submissions"
+                  className="glass-interactive inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-white"
+                >
+                  My Submissions
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -543,8 +804,8 @@ function SubmitWizardContent() {
               Submit <span className="text-[#7E98B8]">Photograph</span>
             </h1>
             <p className="mt-2 text-sm text-[#9FB5D1]">
-              Sign in or create your competitor account to submit entries, track
-              category quotas, and edit submissions before December 31, 2026.
+              Sign in or create your competitor account to submit entries and
+              manage your category quotas.
             </p>
           </div>
         </section>
@@ -552,7 +813,7 @@ function SubmitWizardContent() {
         <div className="px-4 sm:px-6">
           <AuthPanel
             title="Sign In to Submit"
-            subtitle="Your account links your competitor profile, competition track quota, and submission verification status."
+            subtitle="Your account links your competitor profile, competition track quota, and submission status."
             redirectTo={redirectTarget}
           />
         </div>
@@ -567,16 +828,14 @@ function SubmitWizardContent() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: FLUID_EASE }}
-          className="card-spotlight-hover rounded-3xl p-8 text-center sm:p-12"
+          className="glass rounded-3xl p-8 text-center sm:p-12"
         >
           <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
           <h1 className="mt-5 text-2xl font-bold text-slate-50 sm:text-3xl">
             {wasEdit ? "Submission Updated" : "Submission Received"}
           </h1>
           <p className="mt-2 text-sm text-slate-400">
-            Your photograph, metadata, and Google Drive verification link have
-            been saved. Entries appear in the public gallery only after
-            Organizing Committee verification.
+            Your entry has been saved and queued for committee verification.
           </p>
 
           <div className="glass-subtle mx-auto mt-8 max-w-md rounded-2xl p-6 text-left text-xs">
@@ -600,18 +859,20 @@ function SubmitWizardContent() {
                   : "Open Competition"}
               </span>
             </div>
-            <div className="flex justify-between py-1.5">
-              <span className="text-slate-400">Raw Proof Link</span>
-              <a
-                href={receipt.rawDriveUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-mono text-blue-300 hover:text-white"
-              >
-                Google Drive
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
+            {receipt.rawDriveUrl && (
+              <div className="flex justify-between py-1.5">
+                <span className="text-slate-400">Raw Proof</span>
+                <a
+                  href={receipt.rawDriveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-mono text-blue-300 hover:text-white"
+                >
+                  Google Drive
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+            )}
             <div className="flex justify-between py-1.5">
               <span className="text-slate-400">Status</span>
               <span className="text-amber-300">Pending Verification</span>
@@ -624,7 +885,7 @@ function SubmitWizardContent() {
               className="cta-primary inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-xs font-semibold"
             >
               <FolderKanban className="h-3.5 w-3.5" />
-              Go to My Submissions
+              My Submissions
             </Link>
             <button
               type="button"
@@ -653,13 +914,13 @@ function SubmitWizardContent() {
               }}
               className="glass-interactive rounded-full px-6 py-3 text-xs font-medium text-slate-200"
             >
-              Submit Another Photograph
+              Submit Another
             </button>
             <Link
               href="/gallery"
-              className="glass-subtle rounded-full px-6 py-3 text-xs font-medium text-slate-300 hover:text-white"
+              className="glass-subtle rounded-full px-6 py-3 text-xs font-medium text-slate-300 transition-colors hover:border-blue-300/30 hover:text-white"
             >
-              View Gallery
+              Gallery
             </Link>
           </div>
         </motion.div>
@@ -684,8 +945,7 @@ function SubmitWizardContent() {
             <span className="text-[#7E98B8]">Photograph</span>
           </h1>
           <p className="mt-2 text-sm text-[#9FB5D1]">
-            Capture Window: Jan 1 – Dec 31, 2026 · Portal Closes Dec 31, 2026
-            (11:59 PM SLST) ·{" "}
+            Capture Window: Jan 1 – Dec 31, 2026 ·{" "}
             <span className="font-mono text-blue-200">{user.email}</span>
           </p>
           <div className="mt-4 flex justify-center">
@@ -694,26 +954,55 @@ function SubmitWizardContent() {
               className="glass-capsule inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium text-blue-200 transition-colors hover:border-blue-300/40 hover:text-white"
             >
               <FolderKanban className="h-3.5 w-3.5" />
-              Manage My Submissions &amp; Category Quotas
+              My Submissions
             </Link>
           </div>
         </div>
       </section>
 
       <div className="mx-auto max-w-[840px] px-4 sm:px-6">
+        {/* Admin Testing Override Bar (Visible ONLY to authenticated Admins) */}
+        {isAdminSession && (
+          <div
+            className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs transition-colors ${
+              adminBypass
+                ? "border-amber-400/45 bg-amber-500/15 text-amber-100"
+                : "glass-subtle text-[#9FB5D1]"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-300" />
+              <span>
+                <strong className="text-white">Admin Testing Override:</strong>{" "}
+                {adminBypass
+                  ? "Validation, format, resolution & quota checks bypassed."
+                  : "Standard rules validation active."}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={toggleAdminBypass}
+              className={`rounded-full border px-3.5 py-1.5 font-semibold transition-colors ${
+                adminBypass
+                  ? "border-amber-300/50 bg-amber-400/20 text-amber-100 hover:bg-amber-400/30"
+                  : "border-blue-200/20 bg-[#001845]/80 text-blue-200 hover:border-blue-300/40 hover:text-white"
+              }`}
+            >
+              {adminBypass ? "Override ON" : "Enable Override"}
+            </button>
+          </div>
+        )}
+
         {editingEntry && (
-          <div className="mb-6 flex items-start gap-3 rounded-2xl border border-blue-300/30 bg-blue-500/10 p-4 text-xs text-blue-100">
+          <div className="mb-6 flex items-start gap-3 rounded-2xl border border-blue-300/25 bg-blue-500/10 p-4 text-xs text-blue-100">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-blue-300" />
             <div>
               <p className="font-semibold text-white">
-                Editing Entry {editingEntry.entryCode} — {editingEntry.title}
+                Editing {editingEntry.entryCode} — {editingEntry.title}
               </p>
               <p className="mt-1 text-blue-100/80">
-                You may update metadata, change your Open category (subject to
-                quota), update your Google Drive proof link, or upload a
-                replacement JPEG. Saving changes moves the entry back to{" "}
-                <strong className="text-white">Pending Verification</strong> for
-                committee review.
+                Saving changes re-queues this entry for verification before it
+                appears in the gallery.
               </p>
             </div>
           </div>
@@ -722,16 +1011,10 @@ function SubmitWizardContent() {
         {!schemaReady && (
           <div className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-400/35 bg-amber-500/10 p-4 text-xs text-amber-100">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-            <div>
-              <p className="font-semibold text-amber-200">
-                Database Tables Pending Initialization
-              </p>
-              <p className="mt-1 text-amber-100/85">
-                Run <code className="font-mono">supabase/setup_all.sql</code> in
-                your Supabase SQL Editor to create the competition tables and
-                RLS policies before submitting entries.
-              </p>
-            </div>
+            <p>
+              Run <code className="font-mono">supabase/setup_all.sql</code> in
+              Supabase SQL Editor to initialize database tables.
+            </p>
           </div>
         )}
 
@@ -744,35 +1027,44 @@ function SubmitWizardContent() {
               const done = step > idx;
               return (
                 <li key={label} className="space-y-2">
-                  <div
-                    className={`h-1.5 rounded-full transition-colors ${
-                      done
-                        ? "bg-emerald-400/75"
-                        : active
-                        ? "glass-bar-fill"
-                        : "bg-white/10"
-                    }`}
-                  />
-                  <p
-                    className={`text-xs font-medium ${
-                      active
-                        ? "text-blue-200"
-                        : done
-                        ? "text-emerald-300"
-                        : "text-slate-500"
-                    }`}
+                  <button
+                    type="button"
+                    disabled={!(isAdminSession && adminBypass)}
+                    onClick={() => {
+                      if (isAdminSession && adminBypass) setStep(idx);
+                    }}
+                    className="block w-full text-left disabled:cursor-default"
                   >
-                    <span className="mr-1.5 font-mono">{idx}.</span>
-                    <span className="hidden sm:inline">{label}</span>
-                  </p>
+                    <div
+                      className={`h-1.5 rounded-full transition-colors ${
+                        done
+                          ? "bg-emerald-400/75"
+                          : active
+                          ? "glass-bar-fill"
+                          : "bg-white/10"
+                      }`}
+                    />
+                    <p
+                      className={`mt-2 text-xs font-medium ${
+                        active
+                          ? "text-blue-200"
+                          : done
+                          ? "text-emerald-300"
+                          : "text-slate-500"
+                      }`}
+                    >
+                      <span className="mr-1.5 font-mono">{idx}.</span>
+                      <span className="hidden sm:inline">{label}</span>
+                    </p>
+                  </button>
                 </li>
               );
             })}
           </ol>
         </nav>
 
-        {/* Wizard Card */}
-        <div className="card-spotlight-hover mt-8 rounded-3xl p-6 sm:p-10">
+        {/* Wizard Card (Subtle Glass Surface) */}
+        <div className="glass mt-8 rounded-3xl p-6 transition-colors duration-300 hover:border-blue-300/25 sm:p-10">
           <AnimatePresence mode="wait">
             {step === 1 && (
               <motion.form
@@ -885,11 +1177,11 @@ function SubmitWizardContent() {
                 {/* Competition Track Selection */}
                 <div className="border-t border-blue-200/15 pt-6">
                   <label className="block text-xs font-medium text-slate-300">
-                    Competition Track (Each competitor may enter only 1 track)
+                    Competition Track (1 track per competitor)
                   </label>
-                  {lockedTrack && (
+                  {lockedTrack && !adminBypass && (
                     <p className="mt-1 text-xs text-blue-300">
-                      Your account is locked to the{" "}
+                      Locked to{" "}
                       {lockedTrack === "YOUNG"
                         ? "Young Competition (Under 18)"
                         : "Open Competition"}{" "}
@@ -901,38 +1193,42 @@ function SubmitWizardContent() {
                     <button
                       type="button"
                       disabled={
-                        (Boolean(watchedDob) && !youngEligible) ||
-                        (lockedTrack !== null && lockedTrack !== "YOUNG")
+                        !adminBypass &&
+                        ((Boolean(watchedDob) && !youngEligible) ||
+                          (lockedTrack !== null && lockedTrack !== "YOUNG"))
                       }
                       onClick={() => form1.setValue("track", "YOUNG")}
                       className={`rounded-2xl border p-5 text-left transition-colors ${
                         watchedTrack === "YOUNG"
-                          ? "border-blue-300/55 bg-blue-500/15"
-                          : "glass-subtle"
+                          ? "border-blue-300/50 bg-blue-500/15"
+                          : "glass-subtle hover:border-blue-300/25"
                       } disabled:cursor-not-allowed disabled:opacity-45`}
                     >
                       <p className="text-sm font-semibold text-slate-100">
                         Young Competition (Under 18)
                       </p>
                       <p className="mt-1 text-xs text-slate-400">
-                        Age ≤ 18 as of Dec 31, 2026 · Single judging pool · Max
-                        5 entries total
+                        Age ≤ 18 as of Dec 31, 2026 · Max 5 entries total
                       </p>
-                      {watchedDob && !youngEligible && (
+                      {watchedDob && !youngEligible && !adminBypass && (
                         <p className="mt-2 text-[11px] text-amber-300">
-                          DOB indicates age over 18 as of December 31, 2026
+                          DOB indicates age over 18 as of Dec 31, 2026
                         </p>
                       )}
                     </button>
 
                     <button
                       type="button"
-                      disabled={lockedTrack !== null && lockedTrack !== "OPEN"}
+                      disabled={
+                        !adminBypass &&
+                        lockedTrack !== null &&
+                        lockedTrack !== "OPEN"
+                      }
                       onClick={() => form1.setValue("track", "OPEN")}
                       className={`rounded-2xl border p-5 text-left transition-colors ${
                         watchedTrack === "OPEN"
-                          ? "border-blue-300/55 bg-blue-500/15"
-                          : "glass-subtle"
+                          ? "border-blue-300/50 bg-blue-500/15"
+                          : "glass-subtle hover:border-blue-300/25"
                       } disabled:cursor-not-allowed disabled:opacity-45`}
                     >
                       <p className="text-sm font-semibold text-slate-100">
@@ -980,7 +1276,7 @@ function SubmitWizardContent() {
                   <span className="rounded-full border border-blue-200/20 bg-[#001845]/80 px-3 py-1 font-mono text-xs tabular-nums text-blue-200">
                     {watchedTrack === "YOUNG"
                       ? `Young Pool: ${catQuota.used} / ${catQuota.limit} used`
-                      : `Category: ${catQuota.used} / ${catQuota.limit} used · Open Total: ${trackQuota.used} / ${trackQuota.limit}`}
+                      : `Category: ${catQuota.used} / ${catQuota.limit} · Open Total: ${trackQuota.used} / ${trackQuota.limit}`}
                   </span>
                 </div>
 
@@ -1036,7 +1332,7 @@ function SubmitWizardContent() {
                   ) : (
                     <div>
                       <label className="block text-xs font-medium text-slate-300">
-                        Subject Focus (Young Single Judging Pool)
+                        Subject Focus (Young Single Pool)
                       </label>
                       <select
                         {...form2.register("subjectTag")}
@@ -1061,8 +1357,8 @@ function SubmitWizardContent() {
                     </label>
                     <input
                       type="date"
-                      min="2026-01-01"
-                      max="2026-12-31"
+                      min={adminBypass ? undefined : "2026-01-01"}
+                      max={adminBypass ? undefined : "2026-12-31"}
                       {...form2.register("captureDate")}
                       className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 font-mono text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
                     />
@@ -1075,7 +1371,7 @@ function SubmitWizardContent() {
 
                   <div>
                     <label className="block text-xs font-medium text-slate-300">
-                      Additional Capture Dates (Optional — Multi-Night Sessions)
+                      Additional Capture Dates (Optional)
                     </label>
                     <input
                       {...form2.register("captureDatesExtra")}
@@ -1090,7 +1386,7 @@ function SubmitWizardContent() {
                     </label>
                     <input
                       {...form2.register("captureLocation")}
-                      placeholder="City, observatory, or dark-sky site in Sri Lanka"
+                      placeholder="City, observatory, or dark-sky site"
                       className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
                     />
                     {form2.formState.errors.captureLocation && (
@@ -1106,7 +1402,7 @@ function SubmitWizardContent() {
                     </label>
                     <input
                       {...form2.register("skyConditions")}
-                      placeholder="e.g., Bortle 4, clear transparency, steady seeing, 8% waxing crescent moon"
+                      placeholder="e.g., Bortle 4, clear transparency, steady seeing, 8% moon"
                       className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
                     />
                     {form2.formState.errors.skyConditions && (
@@ -1118,12 +1414,12 @@ function SubmitWizardContent() {
 
                   <div className="sm:col-span-2">
                     <label className="block text-xs font-medium text-slate-300">
-                      Subject Description &amp; Astronomical Context
+                      Subject Description
                     </label>
                     <textarea
                       rows={3}
                       {...form2.register("description")}
-                      placeholder="Describe the celestial subject, rarity or timing, and composition."
+                      placeholder="Describe the celestial subject, timing, and composition."
                       className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
                     />
                     {form2.formState.errors.description && (
@@ -1139,13 +1435,9 @@ function SubmitWizardContent() {
                   <p className="text-xs font-semibold uppercase tracking-wider text-blue-300">
                     Special Awards Opt-In (Optional)
                   </p>
-                  <p className="mt-1 text-xs text-[#9FB5D1]">
-                    Select any Special Awards you want this photograph to be
-                    considered for.
-                  </p>
 
                   <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                    <label className="glass-subtle flex cursor-pointer items-start gap-3 rounded-xl p-4 text-xs text-slate-300 transition-colors hover:border-blue-300/30">
+                    <label className="glass-subtle flex cursor-pointer items-start gap-3 rounded-xl p-4 text-xs text-slate-300 transition-colors hover:border-blue-300/25">
                       <input
                         type="checkbox"
                         {...form2.register("mostPopularOptIn")}
@@ -1155,12 +1447,11 @@ function SubmitWizardContent() {
                         <strong className="block text-slate-100">
                           Most Popular Photograph
                         </strong>
-                        Allow SEDS Juniors to publish on official social media
-                        for public voting (Jan 4–8, 2027).
+                        Public voting on SEDS Juniors social media.
                       </span>
                     </label>
 
-                    <label className="glass-subtle flex cursor-pointer items-start gap-3 rounded-xl p-4 text-xs text-slate-300 transition-colors hover:border-blue-300/30">
+                    <label className="glass-subtle flex cursor-pointer items-start gap-3 rounded-xl p-4 text-xs text-slate-300 transition-colors hover:border-blue-300/25">
                       <input
                         type="checkbox"
                         {...form2.register("isMobileCapture")}
@@ -1170,12 +1461,11 @@ function SubmitWizardContent() {
                         <strong className="block text-slate-100">
                           Best Mobile Photograph
                         </strong>
-                        Captured exclusively on a smartphone (complete mobile
-                        specs required in Step 3).
+                        Captured exclusively on a mobile phone.
                       </span>
                     </label>
 
-                    <label className="glass-subtle flex cursor-pointer items-start gap-3 rounded-xl p-4 text-xs text-slate-300 transition-colors hover:border-blue-300/30">
+                    <label className="glass-subtle flex cursor-pointer items-start gap-3 rounded-xl p-4 text-xs text-slate-300 transition-colors hover:border-blue-300/25">
                       <input
                         type="checkbox"
                         {...form2.register("astroprocessorOptIn")}
@@ -1185,8 +1475,7 @@ function SubmitWizardContent() {
                         <strong className="block text-slate-100">
                           Best Astroprocessor
                         </strong>
-                        Evaluate pre- and post-processing mastery (detailed
-                        workflow required in Step 3).
+                        Pre- and post-processing mastery.
                       </span>
                     </label>
                   </div>
@@ -1228,14 +1517,13 @@ function SubmitWizardContent() {
                   </h2>
                   {exifDetected && (
                     <span className="text-xs text-emerald-300">
-                      EXIF prefilled from JPEG
+                      EXIF prefilled
                     </span>
                   )}
                 </div>
 
-                {/* Final JPEG Upload + Google Drive Raw Verification Link */}
                 <div className="grid gap-5 sm:grid-cols-2">
-                  <label className="glass-subtle flex cursor-pointer flex-col justify-between rounded-2xl border-dashed p-5 transition-colors hover:border-blue-300/45">
+                  <label className="glass-subtle flex cursor-pointer flex-col justify-between rounded-2xl border-dashed p-5 transition-colors hover:border-blue-300/35">
                     <div>
                       <div className="flex items-center gap-2 text-sm font-medium text-slate-100">
                         <Upload className="h-4 w-4 text-blue-300" />
@@ -1244,13 +1532,14 @@ function SubmitWizardContent() {
                           : "Final Processed JPEG"}
                       </div>
                       <p className="mt-1 text-xs text-slate-400">
-                        .jpg or .jpeg (sRGB) · Min Full HD (1920 × 1080) · Max 4
-                        MB · No watermarks or borders
+                        {adminBypass
+                          ? "Admin Override ON: any image format/size accepted for testing."
+                          : ".jpg or .jpeg (sRGB) · Min Full HD (1920 × 1080) · Max 4 MB"}
                       </p>
                     </div>
                     <input
                       type="file"
-                      accept=".jpg,.jpeg,image/jpeg"
+                      accept={adminBypass ? "image/*" : ".jpg,.jpeg,image/jpeg"}
                       onChange={handleProcessedUpload}
                       className="sr-only"
                     />
@@ -1269,26 +1558,33 @@ function SubmitWizardContent() {
                           ? `${processedFile.name} (${formatBytes(processedFile.size)})`
                           : editingEntry
                           ? "Keeping current JPEG (click to replace)"
-                          : "Select .jpg / .jpeg file..."}
+                          : "Select file..."}
                       </p>
                       {imgDims && (
                         <p
                           className={`font-mono text-[11px] ${
-                            dimsValid ? "text-emerald-300" : "text-red-300"
+                            dimsValid || adminBypass
+                              ? "text-emerald-300"
+                              : "text-red-300"
                           }`}
                         >
-                          {imgDims.width} × {imgDims.height} px{" "}
-                          {dimsValid ? "· Full HD OK" : "· Below 1920 × 1080"}
+                          {imgDims.width} × {imgDims.height} px
+                          {adminBypass
+                            ? " · Override active"
+                            : dimsValid
+                            ? " · Full HD OK"
+                            : " · Below 1920 × 1080"}
                         </p>
                       )}
                     </div>
-                    {(form3.formState.errors.processedFileName ||
-                      form3.formState.errors.processedFileSize) && (
-                      <p className="mt-1.5 text-xs text-red-300">
-                        {form3.formState.errors.processedFileName?.message ||
-                          form3.formState.errors.processedFileSize?.message}
-                      </p>
-                    )}
+                    {!adminBypass &&
+                      (form3.formState.errors.processedFileName ||
+                        form3.formState.errors.processedFileSize) && (
+                        <p className="mt-1.5 text-xs text-red-300">
+                          {form3.formState.errors.processedFileName?.message ||
+                            form3.formState.errors.processedFileSize?.message}
+                        </p>
+                      )}
                   </label>
 
                   <div className="glass-subtle flex flex-col justify-between rounded-2xl p-5">
@@ -1298,20 +1594,20 @@ function SubmitWizardContent() {
                         Google Drive Raw Verification Link
                       </div>
                       <p className="mt-1 text-xs text-slate-400">
-                        Set sharing to{" "}
+                        Sharing set to{" "}
                         <strong className="text-slate-200">
                           &ldquo;Anyone with the link can view&rdquo;
                         </strong>
-                        . Kept strictly private for committee verification.
+                        .
                       </p>
 
                       <input
-                        type="url"
+                        type={adminBypass ? "text" : "url"}
                         {...form3.register("rawDriveUrl")}
                         placeholder="https://drive.google.com/drive/folders/..."
                         className="mt-3 w-full rounded-xl border border-blue-200/20 bg-[#001233]/90 px-3.5 py-2.5 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-blue-300/55 focus:outline-none"
                       />
-                      {form3.formState.errors.rawDriveUrl && (
+                      {!adminBypass && form3.formState.errors.rawDriveUrl && (
                         <p className="mt-1.5 text-xs text-red-300">
                           {form3.formState.errors.rawDriveUrl.message}
                         </p>
@@ -1319,18 +1615,9 @@ function SubmitWizardContent() {
                     </div>
 
                     <ul className="mt-4 space-y-1.5 border-t border-blue-200/10 pt-3 text-[11px] leading-relaxed text-[#9FB5D1]">
-                      <li>
-                        • Stacked: original unedited subframes (Lights &amp;
-                        calibration frames)
-                      </li>
-                      <li>
-                        • Single exposure: unedited RAW or straight-out-of-camera
-                        original
-                      </li>
-                      <li>
-                        • Include setup photo on location or processing workflow
-                        screenshots
-                      </li>
+                      <li>• Stacked: original unedited Lights &amp; calibration frames</li>
+                      <li>• Single: unedited RAW or straight-out-of-camera original</li>
+                      <li>• Include setup photo or workflow screenshots</li>
                     </ul>
                   </div>
                 </div>
@@ -1350,7 +1637,7 @@ function SubmitWizardContent() {
                         placeholder="e.g., Canon EOS Ra or Samsung S24 Ultra"
                         className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 font-mono text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
                       />
-                      {form3.formState.errors.cameraModel && (
+                      {!adminBypass && form3.formState.errors.cameraModel && (
                         <p className="mt-1 text-xs text-red-300">
                           {form3.formState.errors.cameraModel.message}
                         </p>
@@ -1363,10 +1650,10 @@ function SubmitWizardContent() {
                       </label>
                       <input
                         {...form3.register("opticsModel")}
-                        placeholder="e.g., William Optics Z73 or Built-in 24mm f/1.7"
+                        placeholder="e.g., William Optics Z73 or 24mm f/1.7"
                         className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 font-mono text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
                       />
-                      {form3.formState.errors.opticsModel && (
+                      {!adminBypass && form3.formState.errors.opticsModel && (
                         <p className="mt-1 text-xs text-red-300">
                           {form3.formState.errors.opticsModel.message}
                         </p>
@@ -1379,7 +1666,7 @@ function SubmitWizardContent() {
                       </label>
                       <input
                         {...form3.register("mountTracker")}
-                        placeholder="e.g., Sky-Watcher Star Adventurer GTi or Fixed Tripod"
+                        placeholder="e.g., Star Adventurer GTi or Fixed Tripod"
                         className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 font-mono text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
                       />
                     </div>
@@ -1387,7 +1674,7 @@ function SubmitWizardContent() {
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-medium text-slate-300">
-                          Guide Scope (Optional)
+                          Guide Scope
                         </label>
                         <input
                           {...form3.register("guideScope")}
@@ -1397,11 +1684,11 @@ function SubmitWizardContent() {
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-slate-300">
-                          Guide Camera (Optional)
+                          Guide Camera
                         </label>
                         <input
                           {...form3.register("guideCamera")}
-                          placeholder="e.g., ASI120MM Mini"
+                          placeholder="e.g., ASI120MM"
                           className="glass-subtle mt-1.5 w-full rounded-xl px-3.5 py-2.5 font-mono text-xs text-slate-100 focus:border-blue-300/55 focus:outline-none"
                         />
                       </div>
@@ -1411,14 +1698,14 @@ function SubmitWizardContent() {
                       <div className="sm:col-span-2">
                         <label className="block text-xs font-medium text-blue-200">
                           Complete Mobile Device Specifications (Required for
-                          Best Mobile Photograph)
+                          Best Mobile)
                         </label>
                         <input
                           {...form3.register("mobileSpecs")}
-                          placeholder="Phone model, main/telephoto sensor, Pro/Expert RAW app, tripod/clip-on lens used"
+                          placeholder="Phone model, sensor/lens, Pro/RAW app, tripod/clip-on optics"
                           className="glass-subtle mt-1.5 w-full rounded-xl border-blue-300/40 px-4 py-2.5 text-sm text-slate-100 focus:border-blue-300/70 focus:outline-none"
                         />
-                        {form3.formState.errors.mobileSpecs && (
+                        {!adminBypass && form3.formState.errors.mobileSpecs && (
                           <p className="mt-1 text-xs text-red-300">
                             {form3.formState.errors.mobileSpecs.message}
                           </p>
@@ -1443,7 +1730,7 @@ function SubmitWizardContent() {
                         placeholder="e.g., 135 mm"
                         className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 font-mono text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
                       />
-                      {form3.formState.errors.focalLengthMm && (
+                      {!adminBypass && form3.formState.errors.focalLengthMm && (
                         <p className="mt-1 text-xs text-red-300">
                           {form3.formState.errors.focalLengthMm.message}
                         </p>
@@ -1456,10 +1743,10 @@ function SubmitWizardContent() {
                       </label>
                       <input
                         {...form3.register("iso")}
-                        placeholder="e.g., ISO 1600 or Gain 100"
+                        placeholder="e.g., ISO 1600"
                         className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 font-mono text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
                       />
-                      {form3.formState.errors.iso && (
+                      {!adminBypass && form3.formState.errors.iso && (
                         <p className="mt-1 text-xs text-red-300">
                           {form3.formState.errors.iso.message}
                         </p>
@@ -1475,7 +1762,7 @@ function SubmitWizardContent() {
                         placeholder="e.g., f/2.8"
                         className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 font-mono text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
                       />
-                      {form3.formState.errors.apertureF && (
+                      {!adminBypass && form3.formState.errors.apertureF && (
                         <p className="mt-1 text-xs text-red-300">
                           {form3.formState.errors.apertureF.message}
                         </p>
@@ -1488,14 +1775,15 @@ function SubmitWizardContent() {
                       </label>
                       <input
                         {...form3.register("shutterExposure")}
-                        placeholder="e.g., 120s or 15s"
+                        placeholder="e.g., 120s"
                         className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 font-mono text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
                       />
-                      {form3.formState.errors.shutterExposure && (
-                        <p className="mt-1 text-xs text-red-300">
-                          {form3.formState.errors.shutterExposure.message}
-                        </p>
-                      )}
+                      {!adminBypass &&
+                        form3.formState.errors.shutterExposure && (
+                          <p className="mt-1 text-xs text-red-300">
+                            {form3.formState.errors.shutterExposure.message}
+                          </p>
+                        )}
                     </div>
 
                     <div className="sm:col-span-2">
@@ -1507,16 +1795,17 @@ function SubmitWizardContent() {
                         placeholder="e.g., 2h 40m (80 × 120s) or 15s single exposure"
                         className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 font-mono text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
                       />
-                      {form3.formState.errors.totalIntegrationTime && (
-                        <p className="mt-1 text-xs text-red-300">
-                          {form3.formState.errors.totalIntegrationTime.message}
-                        </p>
-                      )}
+                      {!adminBypass &&
+                        form3.formState.errors.totalIntegrationTime && (
+                          <p className="mt-1 text-xs text-red-300">
+                            {form3.formState.errors.totalIntegrationTime.message}
+                          </p>
+                        )}
                     </div>
                   </div>
                 </div>
 
-                {/* Stacking Subframe Counts */}
+                {/* Stacking */}
                 <div className="border-t border-blue-200/15 pt-5">
                   <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-medium text-slate-200">
                     <input
@@ -1524,10 +1813,7 @@ function SubmitWizardContent() {
                       {...form3.register("isStacked")}
                       className="rounded border-blue-300/45 bg-transparent"
                     />
-                    <span>
-                      Stacking was performed (specify Lights &amp; Calibration
-                      frame counts)
-                    </span>
+                    <span>Stacking performed (specify subframe counts)</span>
                   </label>
 
                   {watchedIsStacked && (
@@ -1541,7 +1827,7 @@ function SubmitWizardContent() {
                           placeholder="e.g., 80"
                           className="glass-subtle mt-1 w-full rounded-xl px-3 py-2 font-mono text-xs text-slate-100 focus:outline-none"
                         />
-                        {form3.formState.errors.lightsCount && (
+                        {!adminBypass && form3.formState.errors.lightsCount && (
                           <p className="mt-1 text-[11px] text-red-300">
                             {form3.formState.errors.lightsCount.message}
                           </p>
@@ -1553,7 +1839,7 @@ function SubmitWizardContent() {
                         </label>
                         <input
                           {...form3.register("darksCount")}
-                          placeholder="e.g., 20"
+                          placeholder="20"
                           className="glass-subtle mt-1 w-full rounded-xl px-3 py-2 font-mono text-xs text-slate-100 focus:outline-none"
                         />
                       </div>
@@ -1563,7 +1849,7 @@ function SubmitWizardContent() {
                         </label>
                         <input
                           {...form3.register("biasesCount")}
-                          placeholder="e.g., 30"
+                          placeholder="30"
                           className="glass-subtle mt-1 w-full rounded-xl px-3 py-2 font-mono text-xs text-slate-100 focus:outline-none"
                         />
                       </div>
@@ -1573,7 +1859,7 @@ function SubmitWizardContent() {
                         </label>
                         <input
                           {...form3.register("flatsCount")}
-                          placeholder="e.g., 25"
+                          placeholder="25"
                           className="glass-subtle mt-1 w-full rounded-xl px-3 py-2 font-mono text-xs text-slate-100 focus:outline-none"
                         />
                       </div>
@@ -1583,7 +1869,7 @@ function SubmitWizardContent() {
                         </label>
                         <input
                           {...form3.register("darkFlatsCount")}
-                          placeholder="e.g., 25"
+                          placeholder="25"
                           className="glass-subtle mt-1 w-full rounded-xl px-3 py-2 font-mono text-xs text-slate-100 focus:outline-none"
                         />
                       </div>
@@ -1599,18 +1885,19 @@ function SubmitWizardContent() {
                   <div className="mt-3 space-y-4">
                     <div>
                       <label className="block text-xs font-medium text-slate-300">
-                        Software Used (Pre-Processing &amp; Post-Processing)
+                        Software Used
                       </label>
                       <input
                         {...form3.register("processingSoftware")}
-                        placeholder="e.g., Siril, DeepSkyStacker, GraXpert, Adobe Photoshop / Lightroom"
+                        placeholder="e.g., Siril, DeepSkyStacker, Photoshop, Lightroom"
                         className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
                       />
-                      {form3.formState.errors.processingSoftware && (
-                        <p className="mt-1 text-xs text-red-300">
-                          {form3.formState.errors.processingSoftware.message}
-                        </p>
-                      )}
+                      {!adminBypass &&
+                        form3.formState.errors.processingSoftware && (
+                          <p className="mt-1 text-xs text-red-300">
+                            {form3.formState.errors.processingSoftware.message}
+                          </p>
+                        )}
                     </div>
 
                     <div>
@@ -1618,22 +1905,22 @@ function SubmitWizardContent() {
                         Complete Processing Workflow Breakdown{" "}
                         {watchedAstroOptIn && (
                           <span className="text-blue-300">
-                            (Comprehensive detail required for Best
-                            Astroprocessor)
+                            (Detailed breakdown required for Best Astroprocessor)
                           </span>
                         )}
                       </label>
                       <textarea
                         rows={4}
                         {...form3.register("processingNotes")}
-                        placeholder="Detail calibration, stacking, background extraction, color calibration, stretching, star reduction, and final adjustments."
+                        placeholder="Detail pre-processing and post-processing steps."
                         className="glass-subtle mt-1.5 w-full rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:border-blue-300/55 focus:outline-none"
                       />
-                      {form3.formState.errors.processingNotes && (
-                        <p className="mt-1 text-xs text-red-300">
-                          {form3.formState.errors.processingNotes.message}
-                        </p>
-                      )}
+                      {!adminBypass &&
+                        form3.formState.errors.processingNotes && (
+                          <p className="mt-1 text-xs text-red-300">
+                            {form3.formState.errors.processingNotes.message}
+                          </p>
+                        )}
                     </div>
                   </div>
                 </div>
@@ -1669,15 +1956,14 @@ function SubmitWizardContent() {
                 className="space-y-6"
               >
                 <h2 className="text-lg font-semibold text-slate-100">
-                  4. Final Review &amp; Authenticity Declaration
+                  4. Review &amp; Authenticity Declaration
                 </h2>
 
-                {/* Pre-submit summary */}
                 <div className="glass-subtle grid gap-3 rounded-2xl p-4 text-xs sm:grid-cols-2">
                   <div>
                     <span className="text-[#7E98B8]">Entry Title</span>
                     <p className="mt-0.5 font-medium text-white">
-                      {form2.getValues("title")}
+                      {form2.getValues("title") || "(Admin Test Title)"}
                     </p>
                   </div>
                   <div>
@@ -1687,31 +1973,27 @@ function SubmitWizardContent() {
                     </p>
                   </div>
                   <div>
-                    <span className="text-[#7E98B8]">Final JPEG</span>
+                    <span className="text-[#7E98B8]">Final Image</span>
                     <p className="mt-0.5 truncate font-mono text-blue-200">
                       {processedFile
                         ? `${processedFile.name} (${formatBytes(processedFile.size)})`
-                        : "Keeping existing uploaded JPEG"}
+                        : "Keeping existing uploaded image"}
                       {imgDims ? ` · ${imgDims.width}×${imgDims.height}` : ""}
                     </p>
                   </div>
                   <div>
-                    <span className="text-[#7E98B8]">
-                      Google Drive Raw Proof
-                    </span>
+                    <span className="text-[#7E98B8]">Google Drive Proof</span>
                     <p className="mt-0.5 truncate font-mono text-blue-200">
-                      {form3.getValues("rawDriveUrl")}
+                      {form3.getValues("rawDriveUrl") || "(Admin Test URL)"}
                     </p>
                   </div>
                   <div className="sm:col-span-2">
-                    <span className="text-[#7E98B8]">
-                      Special Award Opt-Ins
-                    </span>
+                    <span className="text-[#7E98B8]">Special Awards</span>
                     <p className="mt-0.5 text-slate-200">
                       {[
                         watchedPopularOptIn && "Most Popular Photograph",
                         watchedMobileOptIn && "Best Mobile Photograph",
-                        watchedAstroOptIn && "Best Astroprocessor of the Year",
+                        watchedAstroOptIn && "Best Astroprocessor",
                       ]
                         .filter(Boolean)
                         .join(" · ") || "None selected"}
@@ -1729,11 +2011,10 @@ function SubmitWizardContent() {
                     <span>
                       I confirm this photograph was captured between January 1
                       and December 31, 2026 using equipment directly operated by
-                      me, with zero remote observatory, public archive, or
-                      third-party data.
+                      me, with no remote observatory or archive data.
                     </span>
                   </label>
-                  {form4.formState.errors.ethicsOriginalAck && (
+                  {!adminBypass && form4.formState.errors.ethicsOriginalAck && (
                     <p className="text-xs text-red-300">
                       {form4.formState.errors.ethicsOriginalAck.message}
                     </p>
@@ -1746,13 +2027,12 @@ function SubmitWizardContent() {
                       className="mt-1 rounded border-blue-300/45 bg-transparent"
                     />
                     <span>
-                      I confirm zero AI generation, AI upscaling, or AI
-                      detail-reconstruction, zero sky replacements or pasted
-                      celestial objects, and zero watermarks, timestamps,
+                      I confirm zero AI generation or upscaling, zero artificial
+                      sky replacement or pasted objects, and no watermarks,
                       borders, or text overlays.
                     </span>
                   </label>
-                  {form4.formState.errors.ethicsNoAiAck && (
+                  {!adminBypass && form4.formState.errors.ethicsNoAiAck && (
                     <p className="text-xs text-red-300">
                       {form4.formState.errors.ethicsNoAiAck.message}
                     </p>
@@ -1765,13 +2045,12 @@ function SubmitWizardContent() {
                       className="mt-1 rounded border-blue-300/45 bg-transparent"
                     />
                     <span>
-                      I confirm my Google Drive verification link is set to
-                      &ldquo;Anyone with the link can view&rdquo; and includes
-                      original unedited raw/subframe files plus a setup photo or
-                      workflow screenshots.
+                      I confirm my Google Drive link is set to &ldquo;Anyone
+                      with the link can view&rdquo; and contains unedited raw
+                      data plus setup photo or workflow screenshots.
                     </span>
                   </label>
-                  {form4.formState.errors.ethicsDriveAck && (
+                  {!adminBypass && form4.formState.errors.ethicsDriveAck && (
                     <p className="text-xs text-red-300">
                       {form4.formState.errors.ethicsDriveAck.message}
                     </p>
@@ -1784,16 +2063,16 @@ function SubmitWizardContent() {
                       className="mt-1 rounded border-blue-300/45 bg-transparent"
                     />
                     <span>
-                      I retain full copyright at all times and grant SEDS
-                      Juniors non-exclusive permission to display my photograph
-                      with photographer credit on official channels
+                      I retain full copyright and grant SEDS Juniors
+                      non-exclusive permission to display this work with
+                      photographer credit
                       {watchedPopularOptIn
-                        ? ", including publishing on official SEDS Juniors social media for Most Popular Photograph public voting"
+                        ? ", including social media publication for Most Popular voting"
                         : ""}
                       .
                     </span>
                   </label>
-                  {form4.formState.errors.ethicsLicenseAck && (
+                  {!adminBypass && form4.formState.errors.ethicsLicenseAck && (
                     <p className="text-xs text-red-300">
                       {form4.formState.errors.ethicsLicenseAck.message}
                     </p>
@@ -1849,7 +2128,9 @@ function SubmitWizardContent() {
                     ) : (
                       <>
                         <Check className="h-3.5 w-3.5" />
-                        {editingEntry
+                        {adminBypass
+                          ? "Submit (Admin Override)"
+                          : editingEntry
                           ? "Save Updated Entry"
                           : "Submit Official Entry"}
                       </>

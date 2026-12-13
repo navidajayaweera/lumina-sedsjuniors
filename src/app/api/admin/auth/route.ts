@@ -12,12 +12,7 @@ import type { AppRole } from "@/lib/data/types";
 export async function GET() {
   const session = await getVerifiedAdminSession();
   if (!session.authenticated) {
-    return NextResponse.json({
-      authenticated: false,
-      envAdminConfigured: Boolean(
-        process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD
-      ),
-    });
+    return NextResponse.json({ authenticated: false });
   }
 
   return NextResponse.json({
@@ -59,7 +54,6 @@ export async function POST(request: Request) {
     timingSafeEqualStr(email, envEmail) &&
     timingSafeEqualStr(password, envPassword)
   ) {
-    // Optionally link to a matching Supabase user ID for audit logs & judging scores
     let linkedUserId: string | undefined;
     const adminClient = createAdminSupabaseClient();
     if (adminClient) {
@@ -75,15 +69,11 @@ export async function POST(request: Request) {
 
     const token = createAdminSessionToken({
       email,
-      role: "admin",
       userId: linkedUserId,
     });
     if (!token) {
       return NextResponse.json(
-        {
-          error:
-            "Server signing secret missing. Set ADMIN_SESSION_SECRET or SUPABASE_SERVICE_ROLE_KEY.",
-        },
+        { error: "Server signing secret missing." },
         { status: 500 }
       );
     }
@@ -104,7 +94,7 @@ export async function POST(request: Request) {
     return res;
   }
 
-  // Path 2: Supabase Auth user with admin or judge role in public.user_roles
+  // Path 2: Supabase Auth user with admin role in public.user_roles
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
     return NextResponse.json(
@@ -118,7 +108,7 @@ export async function POST(request: Request) {
 
   if (signInErr || !signInData.user) {
     return NextResponse.json(
-      { error: "Invalid admin credentials." },
+      { error: "Invalid credentials." },
       { status: 401 }
     );
   }
@@ -132,26 +122,22 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   const role = (roleRow?.role as AppRole | undefined) ?? "competitor";
-  if (role !== "admin" && role !== "judge") {
+  if (role !== "admin") {
     return NextResponse.json(
-      {
-        error: `Account ${email} currently has the 'competitor' role. Assign 'admin' or 'judge' in public.user_roles (UUID: ${signInData.user.id}) or sign in with configured ADMIN_EMAIL/ADMIN_PASSWORD credentials.`,
-        userId: signInData.user.id,
-      },
+      { error: "This account does not have admin access." },
       { status: 403 }
     );
   }
 
   const token = createAdminSessionToken({
     email: signInData.user.email ?? email,
-    role,
     userId: signInData.user.id,
   });
 
   const res = NextResponse.json({
     ok: true,
     email: signInData.user.email ?? email,
-    role,
+    role: "admin",
     mode: "supabase",
   });
 
