@@ -15,9 +15,9 @@ import { InitialLoader } from "@/components/layout/InitialLoader";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { OFFICIAL_EMAIL, SOCIAL_LINKS } from "@/lib/competition/constants";
+import { getSiteUrl } from "@/lib/env";
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://lumina.sedsjuniors.sedssl.org";
+const SITE_URL = getSiteUrl();
 const SITE_TITLE =
   "Lumina '26 - Premiere Astrophotography Competition by SEDS Juniors Sri Lanka";
 const SITE_DESCRIPTION =
@@ -111,7 +111,9 @@ export default function RootLayout({
       <body className="min-h-screen antialiased">
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c"),
+          }}
         />
         <LuminaProvider>
           <MotionProvider>

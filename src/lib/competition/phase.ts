@@ -4,8 +4,6 @@ export type SiteMode =
   | "SUBMISSIONS_CLOSED"
   | "ARCHIVE";
 
-export type CompetitionPhase = SiteMode;
-
 export interface PhaseInfo {
   phase: SiteMode;
   label: string;

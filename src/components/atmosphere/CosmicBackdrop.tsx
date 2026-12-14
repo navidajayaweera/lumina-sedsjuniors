@@ -202,30 +202,3 @@ export function CosmicBackdrop() {
     </div>
   );
 }
-
-export function AlpineDivider({ className = "" }: { className?: string }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={`pointer-events-none w-full overflow-hidden ${className}`}
-    >
-      <svg
-        viewBox="0 0 1440 56"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className="h-8 w-full md:h-11"
-        preserveAspectRatio="none"
-      >
-        <path
-          d="M0 56L260 34L480 44L760 14L1030 38L1240 20L1440 36V56H0Z"
-          fill="rgba(0, 40, 85, 0.28)"
-        />
-        <path
-          d="M0 56L260 34L480 44L760 14L1030 38L1240 20L1440 36"
-          stroke="rgba(147, 197, 253, 0.18)"
-          strokeWidth="1"
-        />
-      </svg>
-    </div>
-  );
-}

@@ -7,12 +7,22 @@ import {
 import {
   isEligibleForYoungTrack,
   isValidGoogleDriveUrl,
+  isValidSriLankanNic,
   meetsFullHdResolution,
+  signupAccountSchema,
   step1CompetitorSchema,
   step2EntrySchema,
   step3TelemetrySchema,
 } from "../../src/lib/competition/validation";
-import { buildWebinarIcs } from "../../src/lib/ics";
+import {
+  isUuid,
+  safeExternalUrl,
+  sanitizeRedirectPath,
+} from "../../src/lib/env";
+import {
+  GENERIC_CONTACT_ERROR,
+  toUserErrorMessage,
+} from "../../src/lib/userErrors";
 
 describe("Lumina '26 Site Modes (Asia/Colombo)", () => {
   it("resolves PRE_SUBMISSION on Dec 13, 2026 before Dec 14 opening", () => {
@@ -95,18 +105,82 @@ describe("Lumina '26 Official Rules Validation", () => {
       track: "YOUNG",
     });
     expect(rejected.success).toBe(false);
+
+    const youngNoAffiliation = step1CompetitorSchema.safeParse({
+      fullName: "Young Stargazer",
+      dateOfBirth: "2010-05-15",
+      affiliation: "",
+      whatsappPhone: "+94 77 123 4567",
+      email: "young@example.com",
+      district: "Kandy",
+      track: "YOUNG",
+    });
+    expect(youngNoAffiliation.success).toBe(true);
   });
 
-  it("enforces Jan 1 – Dec 31, 2026 capture window and sky conditions", () => {
+  it("requires valid Sri Lankan NIC for Open track and validates signup details", () => {
+    expect(isValidSriLankanNic("991234567V")).toBe(true);
+    expect(isValidSriLankanNic("200012345678")).toBe(true);
+    expect(isValidSriLankanNic("12345")).toBe(false);
+
+    const openMissingNic = step1CompetitorSchema.safeParse({
+      fullName: "Open Competitor",
+      dateOfBirth: "1998-04-10",
+      affiliation: "",
+      whatsappPhone: "0771234567",
+      email: "open@example.com",
+      district: "Colombo",
+      nicNumber: "",
+      track: "OPEN",
+    });
+    expect(openMissingNic.success).toBe(false);
+
+    const openValidNic = step1CompetitorSchema.safeParse({
+      fullName: "Open Competitor",
+      dateOfBirth: "1998-04-10",
+      affiliation: "",
+      whatsappPhone: "0771234567",
+      email: "open@example.com",
+      district: "Colombo",
+      nicNumber: "199810001234",
+      track: "OPEN",
+    });
+    expect(openValidNic.success).toBe(true);
+
+    const validSignup = signupAccountSchema.safeParse({
+      fullName: "Achini Perera",
+      dateOfBirth: "2010-03-20",
+      email: "achini@example.com",
+      whatsappPhone: "+94 71 234 5678",
+      affiliation: "",
+      district: "Galle",
+      track: "YOUNG",
+      password: "password123",
+      confirmPassword: "password123",
+    });
+    expect(validSignup.success).toBe(true);
+
+    const over18YoungSignup = signupAccountSchema.safeParse({
+      fullName: "Kasun Silva",
+      dateOfBirth: "2000-01-10",
+      email: "kasun@example.com",
+      whatsappPhone: "+94 71 234 5678",
+      affiliation: "",
+      district: "Colombo",
+      track: "YOUNG",
+      password: "password123",
+      confirmPassword: "password123",
+    });
+    expect(over18YoungSignup.success).toBe(false);
+  });
+
+  it("enforces Jan 1 – Dec 31, 2026 capture window, date ranges, and sky conditions", () => {
     const tooEarly = step2EntrySchema.safeParse({
       title: "Winter Orion",
       category: "DEEP_SKY",
       captureDate: "2025-12-31",
       captureLocation: "Pattipola",
       skyConditions: "Bortle 3, clear sky",
-      mostPopularOptIn: true,
-      isMobileCapture: false,
-      astroprocessorOptIn: false,
       description: "Tracked deep-sky exposure of the Orion Nebula.",
     });
     expect(tooEarly.success).toBe(false);
@@ -117,28 +191,23 @@ describe("Lumina '26 Official Rules Validation", () => {
       captureDate: "2027-01-01",
       captureLocation: "Galle",
       skyConditions: "Bortle 5, steady seeing",
-      mostPopularOptIn: false,
-      isMobileCapture: false,
-      astroprocessorOptIn: false,
       description: "Lunar terminator mosaic from coastal Sri Lanka.",
     });
     expect(tooLate.success).toBe(false);
 
-    const validDec31 = step2EntrySchema.safeParse({
+    const validRange = step2EntrySchema.safeParse({
       title: "Horton Milky Way",
       category: "NIGHTSCAPES",
-      captureDate: "2026-12-31",
+      captureDate: "2026-12-29",
+      captureEndDate: "2026-12-31",
       captureLocation: "Horton Plains",
       skyConditions: "Bortle 3, clear transparency, no moon",
-      mostPopularOptIn: true,
-      isMobileCapture: false,
-      astroprocessorOptIn: true,
       description: "Wide-field Milky Way rise over the central highlands.",
     });
-    expect(validDec31.success).toBe(true);
+    expect(validRange.success).toBe(true);
   });
 
-  it("validates 4 MB JPEG, Full HD resolution, Google Drive proof, and stacking counts", () => {
+  it("validates 4 MB JPEG, Full HD resolution, Google Drive proof, flexible equipment & optional processing", () => {
     expect(meetsFullHdResolution(1920, 1080)).toBe(true);
     expect(meetsFullHdResolution(1080, 1920)).toBe(true);
     expect(meetsFullHdResolution(1280, 720)).toBe(false);
@@ -154,20 +223,11 @@ describe("Lumina '26 Official Rules Validation", () => {
       imageHeight: 2160,
       rawDriveUrl: "https://drive.google.com/drive/folders/1AbCdEfGhIj",
       cameraModel: "Canon EOS Ra",
-      opticsModel: "Zenithstar 73",
-      focalLengthMm: "430 mm",
-      iso: "ISO 800",
-      apertureF: "f/5.9",
-      shutterExposure: "120s",
-      totalIntegrationTime: "3h 00m",
-      isStacked: true,
-      lightsCount: "90",
-      darksCount: "20",
-      biasesCount: "30",
-      flatsCount: "25",
-      processingSoftware: "Siril, Photoshop",
-      processingNotes:
-        "Calibrated with darks, flats, and biases in Siril, background extraction, PCC, generalized hyperbolic stretch.",
+      otherEquipment: "Zenithstar 73, Star Adventurer GTi",
+      acquisitionSettings: "430mm, f/5.9, ISO 800, 90 × 120s (3h total)",
+      specialMethods: "Image stacking: 90 lights, 20 darks, 25 flats",
+      processingSoftware: "",
+      processingNotes: "",
     });
     expect(ok.success).toBe(true);
 
@@ -178,15 +238,7 @@ describe("Lumina '26 Official Rules Validation", () => {
       imageHeight: 1080,
       rawDriveUrl: "https://drive.google.com/drive/folders/1AbCdEfGhIj",
       cameraModel: "Canon EOS Ra",
-      opticsModel: "Zenithstar 73",
-      focalLengthMm: "430 mm",
-      iso: "ISO 800",
-      apertureF: "f/5.9",
-      shutterExposure: "120s",
-      totalIntegrationTime: "3h 00m",
-      isStacked: false,
-      processingSoftware: "Siril",
-      processingNotes: "Basic calibration and stretching in Siril.",
+      acquisitionSettings: "120s ISO 800",
     });
     expect(tooLargePng.success).toBe(false);
 
@@ -197,31 +249,48 @@ describe("Lumina '26 Official Rules Validation", () => {
       imageHeight: 720,
       rawDriveUrl: "https://drive.google.com/drive/folders/1AbCdEfGhIj",
       cameraModel: "Canon EOS Ra",
-      opticsModel: "Zenithstar 73",
-      focalLengthMm: "430 mm",
-      iso: "ISO 800",
-      apertureF: "f/5.9",
-      shutterExposure: "120s",
-      totalIntegrationTime: "120s",
-      isStacked: false,
-      processingSoftware: "Siril",
-      processingNotes: "Basic calibration and stretching in Siril.",
+      acquisitionSettings: "120s ISO 800",
     });
     expect(lowRes.success).toBe(false);
   });
 });
 
-describe("ICS Calendar Generator", () => {
-  it("generates valid RFC 5545 VCALENDAR output", () => {
-    const ics = buildWebinarIcs({
-      id: "mod-3",
-      title: "Post-Processing & Data Reduction",
-      description: "Stacking and color calibration.",
-      startIso: "2026-12-20T19:00:00+05:30",
-      endIso: "2026-12-20T20:30:00+05:30",
-    });
-    expect(ics).toContain("BEGIN:VCALENDAR");
-    expect(ics).toContain("DTSTART:20261220T133000Z");
-    expect(ics).toContain("END:VCALENDAR");
+describe("Security & URL Helpers", () => {
+  it("prevents open redirects in sanitizeRedirectPath", () => {
+    expect(sanitizeRedirectPath("/submit")).toBe("/submit");
+    expect(sanitizeRedirectPath("/submit?edit=123")).toBe("/submit?edit=123");
+    expect(sanitizeRedirectPath("//evil.com")).toBe("/submit");
+    expect(sanitizeRedirectPath("/\\evil.com")).toBe("/submit");
+    expect(sanitizeRedirectPath("https://evil.com")).toBe("/submit");
+    expect(sanitizeRedirectPath(null)).toBe("/submit");
+  });
+
+  it("blocks non-HTTP(S) schemes in safeExternalUrl", () => {
+    expect(safeExternalUrl("https://drive.google.com/drive/folders/abc")).toBe(
+      "https://drive.google.com/drive/folders/abc"
+    );
+    expect(safeExternalUrl("javascript:alert(1)")).toBeNull();
+    expect(safeExternalUrl("data:text/html,<script>alert(1)</script>")).toBeNull();
+    expect(safeExternalUrl("not a url")).toBeNull();
+  });
+
+  it("validates UUID strings", () => {
+    expect(isUuid("550e8400-e29b-41d4-a716-446655440000")).toBe(true);
+    expect(isUuid("not-a-uuid")).toBe(false);
+    expect(isUuid("")).toBe(false);
+  });
+
+  it("hides raw server/database errors from end users while preserving rule messages", () => {
+    expect(
+      toUserErrorMessage(new Error("new row violates row-level security policy"))
+    ).toBe(GENERIC_CONTACT_ERROR);
+    expect(
+      toUserErrorMessage(new Error("relation \"public.submissions\" does not exist"))
+    ).toBe(GENERIC_CONTACT_ERROR);
+    expect(
+      toUserErrorMessage(
+        new Error("Young Competition limit reached (maximum 5 entries per competitor).")
+      )
+    ).toBe("Young Competition limit reached (maximum 5 entries per competitor).");
   });
 });

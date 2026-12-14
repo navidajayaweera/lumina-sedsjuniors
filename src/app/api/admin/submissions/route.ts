@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getVerifiedAdminSession } from "@/lib/auth/adminSession";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { getSupabasePublicConfig, isUuid } from "@/lib/env";
 import type {
   CompetitionTrack,
   SubmissionCategory,
@@ -9,25 +10,30 @@ import type {
 import { normalizeSiteMode, type SiteMode } from "@/lib/competition/phase";
 import type { GallerySubmission } from "@/lib/data/types";
 
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
+
 function getPublicUrl(path: string | null | undefined): string {
   if (!path) return "";
   if (path.startsWith("http://") || path.startsWith("https://")) return path;
-  const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!baseUrl) return "";
-  return `${baseUrl}/storage/v1/object/public/submissions-public/${path}`;
+  const config = getSupabasePublicConfig();
+  if (!config) return "";
+  return `${config.url}/storage/v1/object/public/submissions-public/${path}`;
 }
 
 export async function GET() {
   const session = await getVerifiedAdminSession();
   if (!session.authenticated) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json(
+      { error: "Unauthorized" },
+      { status: 401, headers: NO_STORE_HEADERS }
+    );
   }
 
   const adminClient = createAdminSupabaseClient();
   if (!adminClient) {
     return NextResponse.json(
-      { error: "SUPABASE_SERVICE_ROLE_KEY is not configured on the server." },
-      { status: 500 }
+      { error: "Something went wrong. Please contact the technical team." },
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -35,7 +41,7 @@ export async function GET() {
     adminClient
       .from("submissions")
       .select(
-        "*, competitors(full_name, email, whatsapp_phone, affiliation), submission_files(file_kind, storage_path, storage_bucket, width_px, height_px, file_size_bytes)"
+        "*, competitors(full_name, email, whatsapp_phone, affiliation, nic_number), submission_files(file_kind, storage_path, width_px, height_px, file_size_bytes)"
       )
       .order("created_at", { ascending: false }),
     adminClient
@@ -46,9 +52,10 @@ export async function GET() {
   ]);
 
   if (subsRes.error) {
+    console.error("[admin/submissions GET]", subsRes.error.message);
     return NextResponse.json(
-      { error: subsRes.error.message },
-      { status: 500 }
+      { error: "Failed to load submissions." },
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -59,6 +66,7 @@ export async function GET() {
           email?: string;
           whatsapp_phone?: string;
           affiliation?: string;
+          nic_number?: string | null;
         }
       | null
       | undefined;
@@ -68,7 +76,6 @@ export async function GET() {
         | {
             file_kind: string;
             storage_path: string;
-            storage_bucket: string;
             width_px?: number | null;
             height_px?: number | null;
             file_size_bytes?: number | null;
@@ -76,8 +83,6 @@ export async function GET() {
         | undefined) ?? [];
 
     const processed = files.find((f) => f.file_kind === "PROCESSED");
-    const raw = files.find((f) => f.file_kind === "RAW_VERIFICATION");
-    const master = files.find((f) => f.file_kind === "STACKED_MASTER");
 
     return {
       id: String(row.id),
@@ -86,6 +91,7 @@ export async function GET() {
       photographerName: comp?.full_name ?? "Competitor",
       photographerEmail: comp?.email ?? "",
       photographerPhone: comp?.whatsapp_phone ?? "",
+      photographerNic: comp?.nic_number ?? "",
       affiliation: comp?.affiliation ?? "",
       district: String(row.district ?? ""),
       track: row.track as CompetitionTrack,
@@ -108,27 +114,12 @@ export async function GET() {
         ? Number(processed.file_size_bytes)
         : undefined,
       rawDriveUrl: (row.raw_drive_url as string | null) ?? undefined,
-      rawStoragePath: raw?.storage_path,
-      rawFileName: raw?.storage_path?.split("/").pop(),
-      masterFileName: master?.storage_path?.split("/").pop(),
       cameraModel: String(row.camera_model),
-      opticsModel: String(row.optics_model),
-      focalLengthMm: String(row.focal_length_mm ?? ""),
+      opticsModel: String(row.optics_model ?? ""),
       mountTracker: String(row.mount_tracker ?? ""),
-      guideScope: (row.guide_scope as string | null) ?? "",
-      guideCamera: (row.guide_camera as string | null) ?? "",
       mobileSpecs: (row.mobile_specs as string | null) ?? "",
-      iso: String(row.iso ?? ""),
       shutterExposure: String(row.shutter_exposure),
-      totalIntegrationTime: String(row.total_integration_time ?? ""),
-      apertureF: String(row.aperture_f ?? ""),
-      isStacked: Boolean(row.is_stacked),
-      lightsCount: (row.lights_count as string | null) ?? "",
-      darksCount: (row.darks_count as string | null) ?? "",
-      biasesCount: (row.biases_count as string | null) ?? "",
-      flatsCount: (row.flats_count as string | null) ?? "",
-      darkFlatsCount: (row.dark_flats_count as string | null) ?? "",
-      processingSoftware: String(row.processing_software),
+      processingSoftware: String(row.processing_software ?? ""),
       processingNotes: String(row.processing_notes ?? ""),
       status: row.status as SubmissionStatus,
       moderationNote: (row.moderation_note as string | null) ?? undefined,
@@ -138,28 +129,34 @@ export async function GET() {
     };
   });
 
-  return NextResponse.json({
-    session: {
-      email: session.email,
-      role: session.role,
-      mode: session.mode,
+  return NextResponse.json(
+    {
+      session: {
+        email: session.email,
+        role: session.role,
+        mode: session.mode,
+      },
+      submissions,
+      siteMode: normalizeSiteMode(settingsRes.data?.phase_override ?? null),
     },
-    submissions,
-    siteMode: normalizeSiteMode(settingsRes.data?.phase_override ?? null),
-  });
+    { headers: NO_STORE_HEADERS }
+  );
 }
 
 export async function PATCH(request: Request) {
   const session = await getVerifiedAdminSession();
   if (!session.authenticated) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json(
+      { error: "Unauthorized" },
+      { status: 401, headers: NO_STORE_HEADERS }
+    );
   }
 
   const adminClient = createAdminSupabaseClient();
   if (!adminClient) {
     return NextResponse.json(
-      { error: "SUPABASE_SERVICE_ROLE_KEY is not configured on the server." },
-      { status: 500 }
+      { error: "Something went wrong. Please contact the technical team." },
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -169,16 +166,17 @@ export async function PATCH(request: Request) {
   } catch {
     return NextResponse.json(
       { error: "Invalid JSON payload." },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     );
   }
 
   const action = String(body.action ?? "");
 
   if (action === "moderate") {
-    const id = String(body.id ?? "");
+    const id = String(body.id ?? "").trim();
     const status = String(body.status ?? "") as SubmissionStatus;
-    const note = typeof body.note === "string" ? body.note.trim() : null;
+    const note =
+      typeof body.note === "string" ? body.note.trim().slice(0, 1000) : null;
 
     const validStatuses: SubmissionStatus[] = [
       "PENDING_VERIFICATION",
@@ -187,10 +185,10 @@ export async function PATCH(request: Request) {
       "DISQUALIFIED",
       "WITHDRAWN",
     ];
-    if (!id || !validStatuses.includes(status)) {
+    if (!isUuid(id) || !validStatuses.includes(status)) {
       return NextResponse.json(
         { error: "Invalid submission ID or status." },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -204,18 +202,25 @@ export async function PATCH(request: Request) {
       .eq("id", id);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error("[admin/submissions PATCH moderate]", error.message);
+      return NextResponse.json(
+        { error: "Failed to update submission status." },
+        { status: 500, headers: NO_STORE_HEADERS }
+      );
     }
 
-    await adminClient.from("audit_logs").insert({
-      actor_id: session.userId ?? null,
+    const { error: auditErr } = await adminClient.from("audit_logs").insert({
+      actor_id: session.userId,
       action: `MODERATE_${status}`,
       entity_type: "submission",
       entity_id: id,
       metadata: { moderation_note: note || null, actor_email: session.email },
     });
+    if (auditErr) {
+      console.warn("[admin/submissions audit_log]", auditErr.message);
+    }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
   }
 
   if (action === "mode") {
@@ -233,7 +238,10 @@ export async function PATCH(request: Request) {
         : (String(rawMode) as SiteMode);
 
     if (!validModes.includes(siteMode)) {
-      return NextResponse.json({ error: "Invalid site mode." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid site mode." },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
     }
 
     const { error } = await adminClient
@@ -245,32 +253,21 @@ export async function PATCH(request: Request) {
       .eq("id", 1);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
-    return NextResponse.json({ ok: true, siteMode });
-  }
-
-  if (action === "raw_url") {
-    const storagePath = String(body.storagePath ?? "");
-    if (!storagePath) {
+      console.error("[admin/submissions PATCH mode]", error.message);
       return NextResponse.json(
-        { error: "Missing storagePath." },
-        { status: 400 }
+        { error: "Failed to update site mode." },
+        { status: 500, headers: NO_STORE_HEADERS }
       );
     }
-    const { data, error } = await adminClient.storage
-      .from("submissions-raw-private")
-      .createSignedUrl(storagePath, 300);
 
-    if (error || !data?.signedUrl) {
-      return NextResponse.json(
-        { error: error?.message ?? "Could not generate signed URL." },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json({ signedUrl: data.signedUrl });
+    return NextResponse.json(
+      { ok: true, siteMode },
+      { headers: NO_STORE_HEADERS }
+    );
   }
 
-  return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+  return NextResponse.json(
+    { error: "Unknown action." },
+    { status: 400, headers: NO_STORE_HEADERS }
+  );
 }

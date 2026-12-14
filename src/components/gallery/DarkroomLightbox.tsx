@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -41,6 +41,15 @@ export function DarkroomLightbox({
   const { votedIds, toggleVote } = useLumina();
   const [zoomed, setZoomed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setZoomed(false);
@@ -63,7 +72,13 @@ export function DarkroomLightbox({
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 2000);
     } catch {
       // ignore clipboard error
     }
@@ -187,33 +202,37 @@ export function DarkroomLightbox({
                 <div>
                   <dt className="text-[#8FA8C8]">Date</dt>
                   <dd className="mt-0.5 font-mono tabular-nums text-slate-200">
-                    {entry.captureDate}
+                    {entry.captureDatesExtra || entry.captureDate}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[#8FA8C8]">Camera</dt>
+                  <dt className="text-[#8FA8C8]">Camera / Mobile</dt>
                   <dd className="mt-0.5 font-mono text-slate-200">
                     {entry.cameraModel}
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-[#8FA8C8]">Optics</dt>
-                  <dd className="mt-0.5 font-mono text-slate-200">
-                    {entry.opticsModel}
+                {entry.opticsModel && (
+                  <div>
+                    <dt className="text-[#8FA8C8]">Other Equipment</dt>
+                    <dd className="mt-0.5 font-mono text-slate-200">
+                      {entry.opticsModel}
+                    </dd>
+                  </div>
+                )}
+                <div className="col-span-2">
+                  <dt className="text-[#8FA8C8]">Acquisition Settings</dt>
+                  <dd className="mt-0.5 whitespace-pre-wrap font-mono tabular-nums text-slate-200">
+                    {entry.shutterExposure}
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-[#8FA8C8]">Exposure</dt>
-                  <dd className="mt-0.5 font-mono tabular-nums text-slate-200">
-                    {entry.totalIntegrationTime || entry.shutterExposure}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[#8FA8C8]">ISO / Aperture</dt>
-                  <dd className="mt-0.5 font-mono tabular-nums text-slate-200">
-                    {entry.iso} · {entry.apertureF}
-                  </dd>
-                </div>
+                {entry.mountTracker && (
+                  <div className="col-span-2">
+                    <dt className="text-[#8FA8C8]">Special Methods / Mount</dt>
+                    <dd className="mt-0.5 whitespace-pre-wrap text-slate-300">
+                      {entry.mountTracker}
+                    </dd>
+                  </div>
+                )}
                 {entry.skyConditions && (
                   <div className="col-span-2">
                     <dt className="text-[#8FA8C8]">Sky Conditions</dt>
@@ -222,26 +241,14 @@ export function DarkroomLightbox({
                     </dd>
                   </div>
                 )}
-                {entry.isStacked && (
+                {entry.processingSoftware && (
                   <div className="col-span-2">
-                    <dt className="text-[#8FA8C8]">Stacking Subframes</dt>
-                    <dd className="mt-0.5 font-mono text-[11px] text-blue-200">
-                      Lights: {entry.lightsCount || "0"} · Darks:{" "}
-                      {entry.darksCount || "0"} · Biases:{" "}
-                      {entry.biasesCount || "0"} · Flats:{" "}
-                      {entry.flatsCount || "0"}
-                      {entry.darkFlatsCount
-                        ? ` · Dark Flats: ${entry.darkFlatsCount}`
-                        : ""}
+                    <dt className="text-[#8FA8C8]">Software</dt>
+                    <dd className="mt-0.5 text-slate-300">
+                      {entry.processingSoftware}
                     </dd>
                   </div>
                 )}
-                <div className="col-span-2">
-                  <dt className="text-[#8FA8C8]">Software</dt>
-                  <dd className="mt-0.5 text-slate-300">
-                    {entry.processingSoftware}
-                  </dd>
-                </div>
               </dl>
             </div>
 

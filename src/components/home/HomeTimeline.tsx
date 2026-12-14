@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import { TIMELINE_MILESTONES } from "@/lib/competition/constants";
 import { getMilestoneStatus } from "@/lib/competition/phase";
@@ -14,6 +14,11 @@ import {
 export function HomeTimeline() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const reduced = useReducedMotion();
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setNow(new Date());
+  }, []);
 
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -56,7 +61,9 @@ export function HomeTimeline() {
 
         <div className="space-y-3 md:space-y-3.5">
           {TIMELINE_MILESTONES.map((item, idx) => {
-            const status = getMilestoneStatus(item.startDate, item.endDate);
+            const status = now
+              ? getMilestoneStatus(item.startDate, item.endDate, now)
+              : "UPCOMING";
             const isLeft = idx % 2 === 0;
             const isActive = status === "ACTIVE";
             const isCompleted = status === "COMPLETED";

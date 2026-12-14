@@ -4,7 +4,7 @@ import type {
   SubmissionStatus,
 } from "../competition/constants";
 
-export type AppRole = "competitor" | "judge" | "admin";
+export type AppRole = "competitor" | "admin";
 
 export interface CompetitorProfile {
   id: string;
@@ -14,6 +14,7 @@ export interface CompetitorProfile {
   whatsappPhone: string;
   email: string;
   district: string;
+  nicNumber?: string;
   lockedTrack: CompetitionTrack | null;
 }
 
@@ -24,6 +25,7 @@ export interface GallerySubmission {
   photographerName: string;
   photographerEmail?: string;
   photographerPhone?: string;
+  photographerNic?: string;
   affiliation: string;
   district: string;
   track: CompetitionTrack;
@@ -44,26 +46,11 @@ export interface GallerySubmission {
   imageHeight?: number;
   imageFileSize?: number;
   rawDriveUrl?: string;
-  rawStoragePath?: string;
-  rawFileName?: string;
-  masterFileName?: string;
   cameraModel: string;
   opticsModel: string;
-  focalLengthMm: string;
   mountTracker: string;
-  guideScope?: string;
-  guideCamera?: string;
   mobileSpecs?: string;
-  iso: string;
   shutterExposure: string;
-  totalIntegrationTime: string;
-  apertureF: string;
-  isStacked: boolean;
-  lightsCount?: string;
-  darksCount?: string;
-  biasesCount?: string;
-  flatsCount?: string;
-  darkFlatsCount?: string;
   processingSoftware: string;
   processingNotes: string;
   status: SubmissionStatus;
@@ -78,39 +65,4 @@ export interface GallerySubmission {
     | "SPECIAL";
   createdAt?: string;
   updatedAt?: string;
-}
-
-export interface AnnouncementItem {
-  id: string;
-  title: string;
-  body: string;
-  tag: "SUBMISSIONS" | "WEBINARS" | "JUDGING" | "RESULTS" | "COMMUNITY";
-  isPinned: boolean;
-  ctaLabel?: string;
-  ctaHref?: string;
-  publishedAt: string;
-}
-
-export interface WebinarItem {
-  id: string;
-  moduleCode: string;
-  title: string;
-  description: string;
-  scheduledStart: string | null;
-  scheduledEnd: string | null;
-  status: "UPCOMING" | "LIVE" | "RECORDED";
-  zoomUrl: string | null;
-  youtubeReplayUrl: string | null;
-  speakerNames: string[];
-  displayOrder: number;
-}
-
-export interface SpeakerItem {
-  id: string;
-  name: string;
-  roleTitle: string;
-  affiliation: string;
-  country: string;
-  bio: string;
-  topics: string[];
 }

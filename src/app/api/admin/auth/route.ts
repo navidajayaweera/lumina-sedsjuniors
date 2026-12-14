@@ -1,36 +1,64 @@
 import { NextResponse } from "next/server";
 import {
-  ADMIN_COOKIE_NAME,
-  createAdminSessionToken,
   getVerifiedAdminSession,
-  timingSafeEqualStr,
+  LEGACY_ADMIN_COOKIE_NAME,
 } from "@/lib/auth/adminSession";
+import { checkRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import type { AppRole } from "@/lib/data/types";
 
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
+const ADMIN_LOGIN_LIMIT = 10;
+const ADMIN_LOGIN_WINDOW_MS = 15 * 60 * 1000;
+
 export async function GET() {
   const session = await getVerifiedAdminSession();
   if (!session.authenticated) {
-    return NextResponse.json({ authenticated: false });
+    return NextResponse.json(
+      { authenticated: false },
+      { headers: NO_STORE_HEADERS }
+    );
   }
 
-  return NextResponse.json({
-    authenticated: true,
-    email: session.email,
-    role: session.role,
-    mode: session.mode,
-  });
+  return NextResponse.json(
+    {
+      authenticated: true,
+      email: session.email,
+      role: session.role,
+      mode: session.mode,
+    },
+    { headers: NO_STORE_HEADERS }
+  );
 }
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  const rate = checkRateLimit(
+    `admin-login:${ip}`,
+    ADMIN_LOGIN_LIMIT,
+    ADMIN_LOGIN_WINDOW_MS
+  );
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many sign-in attempts. Please try again later." },
+      {
+        status: 429,
+        headers: {
+          ...NO_STORE_HEADERS,
+          "Retry-After": String(rate.retryAfterSec),
+        },
+      }
+    );
+  }
+
   let body: { email?: string; password?: string };
   try {
     body = (await request.json()) as { email?: string; password?: string };
   } catch {
     return NextResponse.json(
       { error: "Invalid request payload." },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -40,66 +68,15 @@ export async function POST(request: Request) {
   if (!email || !password) {
     return NextResponse.json(
       { error: "Enter both email and password." },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     );
   }
 
-  // Path 1: Direct Admin Mode credentials from server environment
-  const envEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-  const envPassword = process.env.ADMIN_PASSWORD;
-
-  if (
-    envEmail &&
-    envPassword &&
-    timingSafeEqualStr(email, envEmail) &&
-    timingSafeEqualStr(password, envPassword)
-  ) {
-    let linkedUserId: string | undefined;
-    const adminClient = createAdminSupabaseClient();
-    if (adminClient) {
-      const { data: usersPage } = await adminClient.auth.admin.listUsers({
-        page: 1,
-        perPage: 100,
-      });
-      const matched = usersPage?.users?.find(
-        (u) => u.email?.toLowerCase() === email
-      );
-      if (matched) linkedUserId = matched.id;
-    }
-
-    const token = createAdminSessionToken({
-      email,
-      userId: linkedUserId,
-    });
-    if (!token) {
-      return NextResponse.json(
-        { error: "Server signing secret missing." },
-        { status: 500 }
-      );
-    }
-
-    const res = NextResponse.json({
-      ok: true,
-      email,
-      role: "admin",
-      mode: "cookie",
-    });
-    res.cookies.set(ADMIN_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 12 * 60 * 60,
-    });
-    return res;
-  }
-
-  // Path 2: Supabase Auth user with admin role in public.user_roles
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
     return NextResponse.json(
-      { error: "Authentication service is not configured." },
-      { status: 503 }
+      { error: "Something went wrong. Please contact the technical team." },
+      { status: 503, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -109,7 +86,7 @@ export async function POST(request: Request) {
   if (signInErr || !signInData.user) {
     return NextResponse.json(
       { error: "Invalid credentials." },
-      { status: 401 }
+      { status: 401, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -123,40 +100,32 @@ export async function POST(request: Request) {
 
   const role = (roleRow?.role as AppRole | undefined) ?? "competitor";
   if (role !== "admin") {
+    await supabase.auth.signOut();
     return NextResponse.json(
       { error: "This account does not have admin access." },
-      { status: 403 }
+      { status: 403, headers: NO_STORE_HEADERS }
     );
   }
 
-  const token = createAdminSessionToken({
-    email: signInData.user.email ?? email,
-    userId: signInData.user.id,
-  });
-
-  const res = NextResponse.json({
-    ok: true,
-    email: signInData.user.email ?? email,
-    role: "admin",
-    mode: "supabase",
-  });
-
-  if (token) {
-    res.cookies.set(ADMIN_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 12 * 60 * 60,
-    });
-  }
-
-  return res;
+  return NextResponse.json(
+    {
+      ok: true,
+      email: signInData.user.email ?? email,
+      role: "admin",
+      mode: "supabase",
+    },
+    { headers: NO_STORE_HEADERS }
+  );
 }
 
 export async function DELETE() {
-  const res = NextResponse.json({ ok: true });
-  res.cookies.set(ADMIN_COOKIE_NAME, "", {
+  const supabase = await createServerSupabaseClient();
+  if (supabase) {
+    await supabase.auth.signOut().catch(() => undefined);
+  }
+
+  const res = NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
+  res.cookies.set(LEGACY_ADMIN_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

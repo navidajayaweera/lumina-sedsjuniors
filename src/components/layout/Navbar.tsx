@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { FolderCheck, LogIn, LogOut, Menu, X } from "lucide-react";
+import { FolderCheck, Menu, X } from "lucide-react";
 import { useLumina } from "@/lib/data/store";
 import {
   INDICATOR_TRANSITION,
@@ -21,10 +21,13 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const pathname = usePathname();
-  const { user, mySubmissions, signOut } = useLumina();
+  const { user, mySubmissions } = useLumina();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const myCount = mySubmissions.filter((s) => s.status !== "WITHDRAWN").length;
+  const myCount = useMemo(
+    () => mySubmissions.filter((s) => s.status !== "WITHDRAWN").length,
+    [mySubmissions]
+  );
 
   useEffect(() => {
     setMobileOpen(false);
@@ -83,13 +86,13 @@ export function Navbar() {
             <>
               <Link
                 href="/submissions"
-                className={`glass-capsule inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-all duration-300 ${
+                className={`glass-interactive inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-medium leading-none ${
                   pathname.startsWith("/submissions")
                     ? "border-blue-300/50 text-white"
-                    : "text-slate-200 hover:border-blue-300/35 hover:text-white"
+                    : "text-slate-200 hover:text-white"
                 }`}
               >
-                <FolderCheck className="h-4 w-4 text-blue-300" />
+                <FolderCheck className="h-4 w-4 shrink-0 text-blue-300" />
                 <span>My Submissions</span>
                 {myCount > 0 && (
                   <span className="font-mono text-xs tabular-nums text-blue-300">
@@ -100,45 +103,25 @@ export function Navbar() {
 
               <Link
                 href="/submit"
-                className="cta-primary inline-flex items-center rounded-full px-5 py-2.5 text-sm font-semibold"
+                className="cta-primary inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-6 text-sm font-semibold leading-none"
               >
                 Submit
               </Link>
-
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                title={`Signed in as ${user.email ?? "account"} — Sign out`}
-                aria-label="Sign out"
-                className="glass-capsule flex h-10 w-10 items-center justify-center rounded-full text-slate-300 transition-all duration-300 hover:border-rose-300/40 hover:text-white"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
             </>
           ) : (
-            <>
-              <Link
-                href="/login"
-                className="glass-capsule inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-slate-200 transition-all duration-300 hover:border-blue-300/35 hover:text-white"
-              >
-                <LogIn className="h-4 w-4 text-blue-300" />
-                <span>Sign In</span>
-              </Link>
-
-              <Link
-                href="/submit"
-                className="cta-primary inline-flex items-center rounded-full px-6 py-2.5 text-sm font-semibold"
-              >
-                Submit
-              </Link>
-            </>
+            <Link
+              href="/login?next=/submit"
+              className="cta-primary inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-6 text-sm font-semibold leading-none"
+            >
+              Submit
+            </Link>
           )}
         </div>
 
         {/* Mobile Controls */}
         <div className="flex items-center gap-2 lg:hidden">
           <Link
-            href="/submit"
+            href={user ? "/submit" : "/login?next=/submit"}
             className="cta-primary inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-semibold"
           >
             Submit
@@ -194,41 +177,27 @@ export function Navbar() {
                   <Link
                     href="/submissions"
                     onClick={() => setMobileOpen(false)}
-                    className="glass-subtle flex items-center justify-center gap-2 rounded-full py-2.5 text-xs font-medium text-slate-200"
+                    className="glass-interactive flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-full text-xs font-medium leading-none text-slate-200 hover:text-white"
                   >
-                    <FolderCheck className="h-3.5 w-3.5 text-blue-300" />
+                    <FolderCheck className="h-3.5 w-3.5 shrink-0 text-blue-300" />
                     My Submissions ({myCount})
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileOpen(false);
-                      void signOut();
-                    }}
-                    className="glass-subtle flex items-center justify-center gap-2 rounded-full py-2.5 text-xs font-medium text-rose-200"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    Sign Out
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Link
-                    href="/login"
-                    onClick={() => setMobileOpen(false)}
-                    className="glass-subtle flex items-center justify-center gap-2 rounded-full py-2.5 text-xs font-medium text-slate-200"
-                  >
-                    <LogIn className="h-3.5 w-3.5 text-blue-300" />
-                    Sign In
                   </Link>
                   <Link
                     href="/submit"
                     onClick={() => setMobileOpen(false)}
-                    className="cta-primary flex items-center justify-center rounded-full py-2.5 text-xs font-semibold"
+                    className="cta-primary flex h-10 items-center justify-center whitespace-nowrap rounded-full text-xs font-semibold leading-none"
                   >
-                    Submit Entry
+                    Submit
                   </Link>
                 </>
+              ) : (
+                <Link
+                  href="/login?next=/submit"
+                  onClick={() => setMobileOpen(false)}
+                  className="cta-primary col-span-2 flex h-10 items-center justify-center whitespace-nowrap rounded-full text-xs font-semibold leading-none"
+                >
+                  Submit
+                </Link>
               )}
             </div>
           </motion.div>

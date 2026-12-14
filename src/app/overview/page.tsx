@@ -1,6 +1,5 @@
 import React from "react";
-import Link from "next/link";
-import { ArrowRight, Award, Check, Sparkles, Telescope, Users } from "lucide-react";
+import { Award, Check, Sparkles, Telescope, Users } from "lucide-react";
 import {
   OPEN_CATEGORIES,
   SPECIAL_OPEN_AWARDS,
@@ -122,14 +121,6 @@ export default function OverviewPage() {
                   ))}
                 </ul>
               </div>
-
-              <Link
-                href="/submit?track=YOUNG"
-                className="glass-interactive mt-6 flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold text-white"
-              >
-                Enter Young Track
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
             </div>
           </StaggerItem>
 
@@ -175,14 +166,6 @@ export default function OverviewPage() {
                   ))}
                 </ul>
               </div>
-
-              <Link
-                href="/submit?track=OPEN"
-                className="cta-primary mt-6 flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold"
-              >
-                Enter Open Track
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
             </div>
           </StaggerItem>
         </StaggerGroup>
@@ -212,34 +195,19 @@ export default function OverviewPage() {
         <StaggerGroup className="mt-8 grid gap-5 md:grid-cols-2">
           {OPEN_CATEGORIES.map((cat) => (
             <StaggerItem key={cat.id}>
-              <Link
-                href={`/submit?track=OPEN&category=${cat.id}`}
-                className="glass-subtle group flex h-full flex-col justify-between rounded-3xl p-6 transition-colors duration-300 hover:border-blue-300/35 sm:p-7"
-              >
-                <div>
-                  <div className="flex items-center gap-3.5">
-                    <div className="icon-glass flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-blue-200 transition-colors group-hover:text-white">
-                      <Telescope className="h-4 w-4" />
-                    </div>
-                    <h3 className="text-base font-semibold text-white sm:text-lg">
-                      {cat.name}
-                    </h3>
+              <div className="glass-subtle flex h-full flex-col rounded-3xl p-6 transition-colors duration-300 hover:border-blue-300/30 sm:p-7">
+                <div className="flex items-center gap-3.5">
+                  <div className="icon-glass flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-blue-200">
+                    <Telescope className="h-4 w-4" />
                   </div>
-                  <p className="mt-4 text-sm leading-relaxed text-[#B8CBE3] sm:text-[15px]">
-                    {cat.description}
-                  </p>
+                  <h3 className="text-base font-semibold text-white sm:text-lg">
+                    {cat.name}
+                  </h3>
                 </div>
-
-                <div className="mt-5 flex items-center justify-between border-t border-blue-200/10 pt-4 text-xs">
-                  <span className="text-[#7E98B8]">
-                    Best Photograph · 1st &amp; 2nd Runner-Up
-                  </span>
-                  <span className="inline-flex items-center gap-1 font-medium text-blue-200 group-hover:text-white">
-                    Submit
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-                  </span>
-                </div>
-              </Link>
+                <p className="mt-4 text-sm leading-relaxed text-[#B8CBE3] sm:text-[15px]">
+                  {cat.description}
+                </p>
+              </div>
             </StaggerItem>
           ))}
         </StaggerGroup>

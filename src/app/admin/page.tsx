@@ -8,7 +8,6 @@ import {
   Award,
   CheckCircle2,
   Clock,
-  Download,
   ExternalLink,
   HardDrive,
   Loader2,
@@ -29,7 +28,9 @@ import {
 import type { SiteMode } from "@/lib/competition/phase";
 import type { GallerySubmission } from "@/lib/data/types";
 import { useLumina } from "@/lib/data/store";
+import { safeExternalUrl } from "@/lib/env";
 import { FadeIn } from "@/components/motion/MotionPrimitives";
+import { GlassSelect } from "@/components/ui/GlassSelect";
 
 const ADMIN_OVERRIDE_STORAGE_KEY = "lumina_admin_validation_override";
 
@@ -45,7 +46,7 @@ type QueueFilter =
 interface AdminSessionInfo {
   email: string;
   role: "admin";
-  mode: "cookie" | "supabase";
+  mode: "supabase";
 }
 
 const SITE_MODES: {
@@ -156,7 +157,7 @@ export default function AdminPage() {
         setAdminSession(null);
         return;
       }
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setFeedback({
           type: "err",
@@ -214,7 +215,7 @@ export default function AdminPage() {
           password: loginPassword,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setLoginError(data.error || "Authentication failed.");
         return;
@@ -234,12 +235,15 @@ export default function AdminPage() {
   };
 
   const handleSignOut = async () => {
-    await fetch("/api/admin/auth", { method: "DELETE" });
-    if (adminSession?.mode === "supabase") {
+    try {
+      await fetch("/api/admin/auth", { method: "DELETE" });
       await signOutSupabase();
+    } catch {
+      // Clear local admin view even if network request fails
+    } finally {
+      setAdminSession(null);
+      setAllSubmissions([]);
     }
-    setAdminSession(null);
-    setAllSubmissions([]);
   };
 
   const stats = useMemo(
@@ -300,7 +304,7 @@ export default function AdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setFeedback({ type: "err", text: data.error || "Action failed." });
         return null;
@@ -314,32 +318,6 @@ export default function AdminPage() {
         text: err instanceof Error ? err.message : "Action failed.",
       });
       return null;
-    } finally {
-      setActionBusy(false);
-    }
-  };
-
-  const handleOpenLegacyRaw = async () => {
-    if (!activeEntry?.rawStoragePath) return;
-    setActionBusy(true);
-    try {
-      const res = await fetch("/api/admin/submissions", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "raw_url",
-          storagePath: activeEntry.rawStoragePath,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.signedUrl) {
-        window.open(data.signedUrl, "_blank", "noopener,noreferrer");
-      } else {
-        setFeedback({
-          type: "err",
-          text: data.error || "Could not open RAW file.",
-        });
-      }
     } finally {
       setActionBusy(false);
     }
@@ -439,7 +417,7 @@ export default function AdminPage() {
   return (
     <div className="pb-16">
       {/* Unified Lumina Page Header Wash */}
-      <section className="relative -mt-20 overflow-hidden px-4 pb-8 pt-32 sm:-mt-24 sm:px-6 sm:pt-36">
+      <section className="relative -mt-20 overflow-hidden px-4 pb-6 pt-32 sm:-mt-24 sm:px-6 sm:pt-36">
         <div
           aria-hidden="true"
           className="hero-aurora pointer-events-none absolute inset-x-0 top-0 h-[360px] opacity-55"
@@ -447,19 +425,17 @@ export default function AdminPage() {
 
         <FadeIn
           immediate
-          className="relative mx-auto flex max-w-[1280px] flex-col justify-between gap-5 lg:flex-row lg:items-end"
+          className="relative mx-auto max-w-[860px] text-center"
         >
-          <div>
-            <h1 className="text-4xl font-bold tracking-[-0.03em] text-white sm:text-5xl">
-              Admin <span className="text-[#7E98B8]">Panel</span>
-            </h1>
-            <p className="mt-2 font-mono text-xs text-[#9FB5D1]">
-              {adminSession.email} · Mode:{" "}
-              <span className="text-blue-200">{activeModeLabel}</span>
-            </p>
-          </div>
+          <h1 className="text-4xl font-bold tracking-[-0.03em] text-white sm:text-5xl">
+            Admin <span className="text-[#7E98B8]">Panel</span>
+          </h1>
+          <p className="mx-auto mt-3 font-mono text-xs text-[#9FB5D1]">
+            {adminSession.email} · Mode:{" "}
+            <span className="text-blue-200">{activeModeLabel}</span>
+          </p>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
             <div className="glass-capsule inline-flex rounded-full p-1">
               {(
                 [
@@ -490,7 +466,7 @@ export default function AdminPage() {
               onClick={() => void loadAdminData()}
               disabled={loadingData}
               aria-label="Refresh"
-              className="glass-capsule flex h-9 w-9 items-center justify-center rounded-full text-slate-200 transition-colors hover:border-blue-300/35 hover:text-white disabled:opacity-50"
+              className="glass-interactive flex h-9 w-9 items-center justify-center rounded-full text-slate-200 hover:text-white disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${loadingData ? "animate-spin" : ""}`}
@@ -500,7 +476,7 @@ export default function AdminPage() {
             <button
               type="button"
               onClick={() => void handleSignOut()}
-              className="glass-capsule inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-rose-300/35 hover:text-rose-200"
+              className="glass-interactive inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-slate-200 hover:border-rose-300/40 hover:text-rose-200"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign Out
@@ -509,7 +485,7 @@ export default function AdminPage() {
         </FadeIn>
       </section>
 
-      <div className="mx-auto max-w-[1280px] space-y-6 px-4 sm:px-6">
+      <div className="mx-auto max-w-[1280px] space-y-5 px-4 sm:px-6">
         {/* Compact Summary Counters */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <div className="glass-subtle rounded-2xl px-4 py-3">
@@ -578,8 +554,8 @@ export default function AdminPage() {
         {tab === "SUBMISSIONS" && (
           <div className="space-y-5">
             {/* Filter Strip */}
-            <div className="glass-subtle flex flex-col justify-between gap-3 rounded-2xl p-3.5 lg:flex-row lg:items-center">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="glass-subtle flex flex-col justify-between gap-3 rounded-2xl p-3.5 sm:p-4 xl:flex-row xl:items-center">
+              <div className="flex flex-wrap items-center gap-2">
                 {(
                   [
                     {
@@ -603,7 +579,7 @@ export default function AdminPage() {
                     key={f.id}
                     type="button"
                     onClick={() => setQueueFilter(f.id)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                    className={`inline-flex h-9 items-center rounded-full px-3.5 text-xs font-medium transition-colors ${
                       queueFilter === f.id
                         ? "glass-pill-active text-white"
                         : "border border-blue-200/15 bg-[#001845]/50 text-[#9FB5D1] hover:border-blue-300/25 hover:text-white"
@@ -614,30 +590,30 @@ export default function AdminPage() {
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {(["ALL", "YOUNG", "OPEN"] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTrackFilter(t)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                      trackFilter === t
-                        ? "border border-blue-300/45 bg-blue-500/20 text-white"
-                        : "border border-blue-200/15 text-slate-400 hover:border-blue-300/25 hover:text-white"
-                    }`}
-                  >
-                    {t === "ALL" ? "All Tracks" : t}
-                  </button>
-                ))}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <GlassSelect
+                  value={trackFilter}
+                  onChange={(val) =>
+                    setTrackFilter(val as "ALL" | "YOUNG" | "OPEN")
+                  }
+                  ariaLabel="Filter by track"
+                  variant="pill"
+                  className="w-full sm:w-40"
+                  options={[
+                    { value: "ALL", label: "All Tracks" },
+                    { value: "YOUNG", label: "Young Track" },
+                    { value: "OPEN", label: "Open Track" },
+                  ]}
+                />
 
-                <div className="relative w-full sm:w-56">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8FA8C8]" />
+                <div className="relative w-full sm:w-64">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8FA8C8]" />
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search entries..."
-                    className="w-full rounded-full border border-blue-200/15 bg-[#001233] py-1.5 pl-8 pr-3 text-xs text-white placeholder:text-[#8FA8C8] focus:border-blue-300/45 focus:outline-none"
+                    className="h-9 w-full rounded-full border border-blue-200/15 bg-[#001233] pl-9 pr-4 text-xs text-white placeholder:text-[#8FA8C8] focus:border-blue-300/45 focus:outline-none"
                   />
                 </div>
               </div>
@@ -767,15 +743,17 @@ export default function AdminPage() {
                             ? ` · ${formatBytes(activeEntry.imageFileSize)}`
                             : ""}
                         </span>
-                        <a
-                          href={activeEntry.imageUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-blue-300 transition-colors hover:text-white"
-                        >
-                          Open Image
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
+                        {safeExternalUrl(activeEntry.imageUrl) && (
+                          <a
+                            href={safeExternalUrl(activeEntry.imageUrl)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-blue-300 transition-colors hover:text-white"
+                          >
+                            Open Image
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
                       </div>
 
                       {activeEntry.description && (
@@ -801,29 +779,22 @@ export default function AdminPage() {
                             <p className="break-all font-mono text-[11px] text-slate-300">
                               {activeEntry.rawDriveUrl}
                             </p>
-                            <a
-                              href={activeEntry.rawDriveUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="cta-primary inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
-                            >
-                              Open Drive Folder
-                              <ExternalLink className="h-3.5 w-3.5" />
-                            </a>
-                          </div>
-                        ) : activeEntry.rawStoragePath ? (
-                          <div className="mt-2.5 space-y-2">
-                            <p className="break-all font-mono text-[11px] text-slate-300">
-                              {activeEntry.rawFileName}
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => void handleOpenLegacyRaw()}
-                              className="glass-interactive inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-blue-200 hover:text-white"
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                              Open RAW File
-                            </button>
+                            {safeExternalUrl(activeEntry.rawDriveUrl) ? (
+                              <a
+                                href={safeExternalUrl(activeEntry.rawDriveUrl)!}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="cta-primary inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+                              >
+                                Open Drive Folder
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </a>
+                            ) : (
+                              <p className="flex items-center gap-1.5 text-amber-300">
+                                <AlertTriangle className="h-3.5 w-3.5" />
+                                Invalid verification URL protocol
+                              </p>
+                            )}
                           </div>
                         ) : (
                           <p className="mt-2 flex items-center gap-1.5 text-amber-300">
@@ -852,10 +823,20 @@ export default function AdminPage() {
                               </dd>
                             </div>
                           )}
+                          {activeEntry.photographerNic && (
+                            <div className="flex justify-between gap-2">
+                              <dt className="text-slate-500">NIC Number</dt>
+                              <dd className="text-right font-mono text-[11px] text-white">
+                                {activeEntry.photographerNic}
+                              </dd>
+                            </div>
+                          )}
                           <div className="flex justify-between gap-2">
                             <dt className="text-slate-500">Affiliation</dt>
                             <dd className="text-right">
-                              {activeEntry.affiliation} ({activeEntry.district})
+                              {activeEntry.affiliation
+                                ? `${activeEntry.affiliation} (${activeEntry.district})`
+                                : activeEntry.district}
                             </dd>
                           </div>
                           <div className="flex justify-between gap-2">
@@ -989,51 +970,33 @@ export default function AdminPage() {
                         Equipment &amp; Acquisition
                       </p>
                       <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 text-slate-300">
-                        <div>
+                        <div className="col-span-2">
                           <dt className="text-slate-500">Camera / Phone</dt>
                           <dd className="font-mono text-white">
                             {activeEntry.cameraModel}
                           </dd>
                         </div>
-                        <div>
-                          <dt className="text-slate-500">OTA / Lens</dt>
-                          <dd className="font-mono text-white">
-                            {activeEntry.opticsModel}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-slate-500">Mount</dt>
-                          <dd className="font-mono">
-                            {activeEntry.mountTracker || "Fixed Tripod"}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-slate-500">Focal / Aperture</dt>
-                          <dd className="font-mono">
-                            {activeEntry.focalLengthMm} ·{" "}
-                            {activeEntry.apertureF}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-slate-500">ISO / Single Exp.</dt>
-                          <dd className="font-mono">
-                            {activeEntry.iso} · {activeEntry.shutterExposure}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-slate-500">Integration</dt>
-                          <dd className="font-mono text-blue-200">
-                            {activeEntry.totalIntegrationTime ||
-                              activeEntry.shutterExposure}
-                          </dd>
-                        </div>
-                        {(activeEntry.guideScope || activeEntry.guideCamera) && (
+                        {activeEntry.opticsModel && (
                           <div className="col-span-2">
-                            <dt className="text-slate-500">Guiding</dt>
-                            <dd className="font-mono">
-                              {[activeEntry.guideScope, activeEntry.guideCamera]
-                                .filter(Boolean)
-                                .join(" / ")}
+                            <dt className="text-slate-500">Other Equipment</dt>
+                            <dd className="whitespace-pre-wrap font-mono text-white">
+                              {activeEntry.opticsModel}
+                            </dd>
+                          </div>
+                        )}
+                        <div className="col-span-2">
+                          <dt className="text-slate-500">Acquisition Settings</dt>
+                          <dd className="whitespace-pre-wrap font-mono text-blue-200">
+                            {activeEntry.shutterExposure}
+                          </dd>
+                        </div>
+                        {activeEntry.mountTracker && (
+                          <div className="col-span-2">
+                            <dt className="text-slate-500">
+                              Special Methods / Mount
+                            </dt>
+                            <dd className="whitespace-pre-wrap font-mono">
+                              {activeEntry.mountTracker}
                             </dd>
                           </div>
                         )}
@@ -1045,18 +1008,6 @@ export default function AdminPage() {
                             </dd>
                           </div>
                         )}
-                        {activeEntry.isStacked && (
-                          <div className="col-span-2 border-t border-blue-200/10 pt-2">
-                            <dt className="text-slate-500">Subframes</dt>
-                            <dd className="mt-0.5 font-mono text-blue-200">
-                              L: {activeEntry.lightsCount || "0"} · D:{" "}
-                              {activeEntry.darksCount || "0"} · B:{" "}
-                              {activeEntry.biasesCount || "0"} · F:{" "}
-                              {activeEntry.flatsCount || "0"} · DF:{" "}
-                              {activeEntry.darkFlatsCount || "0"}
-                            </dd>
-                          </div>
-                        )}
                       </dl>
                     </div>
 
@@ -1065,7 +1016,7 @@ export default function AdminPage() {
                         Processing Workflow
                       </p>
                       <p className="mt-2 font-medium text-white">
-                        {activeEntry.processingSoftware}
+                        {activeEntry.processingSoftware || "Not provided"}
                       </p>
                       <p className="mt-2 whitespace-pre-wrap leading-relaxed text-[#B8CBE3]">
                         {activeEntry.processingNotes || "—"}
