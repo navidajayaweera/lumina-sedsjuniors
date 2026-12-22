@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS public.competition_settings (
     phase_override IS NULL
     OR phase_override IN ('PRE_SUBMISSION', 'SUBMISSIONS_OPEN', 'SUBMISSIONS_CLOSED', 'ARCHIVE')
   ),
+  voting_open BOOLEAN NOT NULL DEFAULT false,
   submissions_open_at TIMESTAMPTZ NOT NULL DEFAULT '2026-12-14T00:00:00+05:30',
   submissions_close_at TIMESTAMPTZ NOT NULL DEFAULT '2026-12-31T23:59:59+05:30',
   voting_close_at TIMESTAMPTZ NOT NULL DEFAULT '2027-01-08T23:59:59+05:30',
@@ -680,6 +681,10 @@ CREATE POLICY "Insert public vote" ON public.public_votes
     auth.uid() IS NOT NULL
     AND voter_key = auth.uid()::text
     AND EXISTS (
+      SELECT 1 FROM public.competition_settings cs
+      WHERE cs.id = 1 AND cs.voting_open = true
+    )
+    AND EXISTS (
       SELECT 1 FROM public.submissions s
       WHERE s.id = submission_id
         AND s.status IN ('APPROVED', 'SHORTLISTED')
@@ -688,7 +693,14 @@ CREATE POLICY "Insert public vote" ON public.public_votes
 
 DROP POLICY IF EXISTS "Delete own public vote" ON public.public_votes;
 CREATE POLICY "Delete own public vote" ON public.public_votes
-  FOR DELETE USING (auth.uid() IS NOT NULL AND voter_key = auth.uid()::text);
+  FOR DELETE USING (
+    auth.uid() IS NOT NULL
+    AND voter_key = auth.uid()::text
+    AND EXISTS (
+      SELECT 1 FROM public.competition_settings cs
+      WHERE cs.id = 1 AND cs.voting_open = true
+    )
+  );
 
 -- Audit logs (admin-only)
 DROP POLICY IF EXISTS "Admin read audit logs" ON public.audit_logs;

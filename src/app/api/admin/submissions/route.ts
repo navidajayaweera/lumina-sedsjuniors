@@ -46,7 +46,7 @@ export async function GET() {
       .order("created_at", { ascending: false }),
     adminClient
       .from("competition_settings")
-      .select("phase_override")
+      .select("*")
       .eq("id", 1)
       .maybeSingle(),
   ]);
@@ -138,6 +138,9 @@ export async function GET() {
       },
       submissions,
       siteMode: normalizeSiteMode(settingsRes.data?.phase_override ?? null),
+      votingOpen: Boolean(
+        (settingsRes.data as { voting_open?: boolean } | null)?.voting_open
+      ),
     },
     { headers: NO_STORE_HEADERS }
   );
@@ -262,6 +265,54 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json(
       { ok: true, siteMode },
+      { headers: NO_STORE_HEADERS }
+    );
+  }
+
+  if (action === "voting") {
+    if (typeof body.votingOpen !== "boolean") {
+      return NextResponse.json(
+        { error: "Invalid voting state." },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const votingOpen = body.votingOpen;
+    const { error } = await adminClient
+      .from("competition_settings")
+      .update({
+        voting_open: votingOpen,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", 1);
+
+    if (error) {
+      console.error("[admin/submissions PATCH voting]", error.message);
+      const isMissingColumn =
+        error.code === "42703" || error.message.includes("voting_open");
+      return NextResponse.json(
+        {
+          error: isMissingColumn
+            ? "Database migration 0009_voting_toggle.sql has not been applied yet. Please run it in Supabase SQL Editor."
+            : "Failed to update voting state.",
+        },
+        { status: 500, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const { error: auditErr } = await adminClient.from("audit_logs").insert({
+      actor_id: session.userId,
+      action: votingOpen ? "VOTING_STARTED" : "VOTING_STOPPED",
+      entity_type: "competition_settings",
+      entity_id: "1",
+      metadata: { voting_open: votingOpen, actor_email: session.email },
+    });
+    if (auditErr) {
+      console.warn("[admin/submissions audit_log]", auditErr.message);
+    }
+
+    return NextResponse.json(
+      { ok: true, votingOpen },
       { headers: NO_STORE_HEADERS }
     );
   }

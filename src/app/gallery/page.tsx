@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Search, Heart, Award, ArrowRight, Images } from "lucide-react";
 import { OPEN_CATEGORIES } from "@/lib/competition/constants";
+import { getCompetitionPhase } from "@/lib/competition/phase";
 import { useLumina } from "@/lib/data/store";
 import type { GallerySubmission } from "@/lib/data/types";
 import {
@@ -15,17 +16,24 @@ import {
 import { GlassSelect } from "@/components/ui/GlassSelect";
 import { FadeIn, FLUID_EASE } from "@/components/motion/MotionPrimitives";
 
-type GalleryMode = "ALL" | "SHORTLISTED" | "WINNERS";
+type GalleryMode = "ALL" | "WINNERS";
 
 export default function GalleryPage() {
   const router = useRouter();
-  const { submissions, votedIds, toggleVote, dataLoading } = useLumina();
+  const { submissions, votedIds, toggleVote, dataLoading, phaseOverride, votingOpen } =
+    useLumina();
   const [mode, setMode] = useState<GalleryMode>("ALL");
   const [trackFilter, setTrackFilter] = useState<"ALL" | "YOUNG" | "OPEN">("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [mobileOnly, setMobileOnly] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const isArchiveMode = useMemo(
+    () => getCompetitionPhase(new Date(), phaseOverride).isArchive,
+    [phaseOverride]
+  );
+  const activeMode: GalleryMode = isArchiveMode ? mode : "ALL";
 
   const votedSet = useMemo(() => new Set(votedIds), [votedIds]);
 
@@ -34,8 +42,7 @@ export default function GalleryPage() {
       if (entry.status !== "APPROVED" && entry.status !== "SHORTLISTED") {
         return false;
       }
-      if (mode === "SHORTLISTED" && entry.status !== "SHORTLISTED") return false;
-      if (mode === "WINNERS" && !entry.awardLabel) return false;
+      if (activeMode === "WINNERS" && !entry.awardLabel) return false;
       if (trackFilter !== "ALL" && entry.track !== trackFilter) return false;
       if (categoryFilter !== "ALL" && entry.category !== categoryFilter) {
         return false;
@@ -49,7 +56,7 @@ export default function GalleryPage() {
       }
       return true;
     });
-  }, [submissions, mode, trackFilter, categoryFilter, mobileOnly, query]);
+  }, [submissions, activeMode, trackFilter, categoryFilter, mobileOnly, query]);
 
   const selected = useMemo<GallerySubmission | null>(() => {
     if (!selectedId) return null;
@@ -74,7 +81,7 @@ export default function GalleryPage() {
   return (
     <div className="pb-12">
       {/* Subtle Top Cobalt Page Wash */}
-      <section className="relative -mt-20 overflow-hidden px-4 pb-6 pt-32 sm:-mt-24 sm:px-6 sm:pt-36">
+      <section className="relative -mt-20 overflow-hidden px-4 pb-4 pt-32 sm:-mt-24 sm:px-6 sm:pb-5 sm:pt-36">
         <div
           aria-hidden="true"
           className="hero-aurora pointer-events-none absolute inset-x-0 top-0 h-[360px] opacity-55"
@@ -92,36 +99,37 @@ export default function GalleryPage() {
             Lanka for Lumina &apos;26.
           </p>
 
-          <div className="mt-6 flex justify-center">
-            <div className="glass-capsule inline-flex rounded-full p-1">
-              {[
-                { id: "ALL" as const, label: "All Approved" },
-                { id: "SHORTLISTED" as const, label: "Shortlisted" },
-                { id: "WINNERS" as const, label: "Winners" },
-              ].map((item) => {
-                const active = mode === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setMode(item.id)}
-                    className={`relative rounded-full px-4 py-2 text-xs font-medium transition-colors ${
-                      active ? "text-white" : "text-[#7E98B8] hover:text-white"
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="gallery-mode-pill"
-                        transition={{ duration: 0.3, ease: FLUID_EASE }}
-                        className="glass-pill-active absolute inset-0 rounded-full"
-                      />
-                    )}
-                    <span className="relative z-10">{item.label}</span>
-                  </button>
-                );
-              })}
+          {isArchiveMode && (
+            <div className="mt-6 flex justify-center">
+              <div className="glass-capsule inline-flex rounded-full p-1">
+                {[
+                  { id: "ALL" as const, label: "All Approved" },
+                  { id: "WINNERS" as const, label: "Winners" },
+                ].map((item) => {
+                  const active = activeMode === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setMode(item.id)}
+                      className={`relative rounded-full px-4 py-2 text-xs font-medium transition-colors ${
+                        active ? "text-white" : "text-[#7E98B8] hover:text-white"
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="gallery-mode-pill"
+                          transition={{ duration: 0.3, ease: FLUID_EASE }}
+                          className="glass-pill-active absolute inset-0 rounded-full"
+                        />
+                      )}
+                      <span className="relative z-10">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </FadeIn>
       </section>
 
@@ -218,25 +226,25 @@ export default function GalleryPage() {
             </div>
           </div>
         ) : (
-          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:gap-3.5 lg:grid-cols-3">
             {visibleEntries.map((entry) => {
               const voted = votedSet.has(entry.id);
               return (
                 <FadeIn key={entry.id}>
-                  <article className="glass-subtle group rounded-3xl p-2.5 transition-colors duration-300 hover:border-blue-300/25">
+                  <article className="group overflow-hidden rounded-2xl border border-blue-200/[0.08] bg-[#001233]/70 transition-colors duration-300 hover:border-blue-300/25">
                     <button
                       type="button"
                       onClick={() => setSelectedId(entry.id)}
                       className="block w-full text-left"
                     >
-                      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-[#020611]">
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#020611]">
                         <img
                           src={entry.imageUrl}
                           alt={entry.title}
                           loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.015]"
+                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
                         />
-                        {entry.awardLabel && mode === "WINNERS" && (
+                        {entry.awardLabel && activeMode === "WINNERS" && (
                           <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-amber-300 backdrop-blur-md">
                             <Award className="h-3 w-3" />
                             {entry.awardLabel}
@@ -245,38 +253,40 @@ export default function GalleryPage() {
                       </div>
                     </button>
 
-                    <div className="flex items-center justify-between gap-3 px-3 pb-2.5 pt-4">
+                    <div className="flex items-center justify-between gap-2.5 border-t border-blue-200/[0.06] px-3.5 py-2.5">
                       <button
                         type="button"
                         onClick={() => setSelectedId(entry.id)}
-                        className="min-w-0 text-left"
+                        className="min-w-0 flex-1 text-left"
                       >
-                        <h2 className="truncate text-sm font-semibold text-white group-hover:text-blue-200">
+                        <h2 className="truncate text-[13px] font-semibold text-white transition-colors group-hover:text-blue-200">
                           {entry.title}
                         </h2>
-                        <p className="mt-0.5 truncate text-xs text-[#7E98B8]">
+                        <p className="mt-0.5 truncate text-[11px] text-[#7E98B8]">
                           {entry.photographerName} · {getCategoryLabel(entry)}
                         </p>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => void handleVote(entry.id)}
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors ${
-                          voted
-                            ? "border-blue-300/45 bg-blue-500/20 text-blue-200"
-                            : "border-blue-200/15 bg-[#001845]/55 text-[#9FB5D1] hover:text-white"
-                        }`}
-                      >
-                        <Heart
-                          className={`h-3.5 w-3.5 ${
-                            voted ? "fill-blue-300 text-blue-300" : ""
+                      {votingOpen && (
+                        <button
+                          type="button"
+                          onClick={() => void handleVote(entry.id)}
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                            voted
+                              ? "border-blue-300/45 bg-blue-500/20 text-blue-200"
+                              : "border-blue-200/15 bg-[#001845]/55 text-[#9FB5D1] hover:text-white"
                           }`}
-                        />
-                        <span className="font-mono text-[11px] tabular-nums">
-                          {entry.votes}
-                        </span>
-                      </button>
+                        >
+                          <Heart
+                            className={`h-3.5 w-3.5 ${
+                              voted ? "fill-blue-300 text-blue-300" : ""
+                            }`}
+                          />
+                          <span className="font-mono text-[11px] tabular-nums">
+                            {entry.votes}
+                          </span>
+                        </button>
+                      )}
                     </div>
                   </article>
                 </FadeIn>

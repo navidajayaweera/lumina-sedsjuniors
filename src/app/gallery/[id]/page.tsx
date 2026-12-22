@@ -44,7 +44,7 @@ export default async function GalleryEntryPage({
 
   const categoryName =
     entry.track === "YOUNG"
-      ? `Young · ${entry.subjectTag || "General"}`
+      ? "Young"
       : OPEN_CATEGORIES.find((c) => c.id === entry.category)?.name ??
         entry.subjectTag ??
         "Open";
@@ -80,7 +80,9 @@ export default async function GalleryEntryPage({
             {entry.photographerName}
           </p>
           <p className="text-xs text-[#7E98B8]">
-            {entry.affiliation} · {categoryName}
+            {entry.affiliation
+              ? `${entry.affiliation} · ${categoryName}`
+              : categoryName}
           </p>
 
           {entry.description && (

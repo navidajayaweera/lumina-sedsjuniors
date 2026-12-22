@@ -14,6 +14,7 @@ import { CustomCursor } from "@/components/motion/CustomCursor";
 import { InitialLoader } from "@/components/layout/InitialLoader";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
+import { Analytics } from "@vercel/analytics/next";
 import { OFFICIAL_EMAIL, SOCIAL_LINKS } from "@/lib/competition/constants";
 import { getSiteUrl } from "@/lib/env";
 
@@ -126,6 +127,7 @@ export default function RootLayout({
             <Footer />
           </MotionProvider>
         </LuminaProvider>
+        <Analytics />
       </body>
     </html>
   );

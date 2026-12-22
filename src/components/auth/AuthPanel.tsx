@@ -29,6 +29,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { GENERIC_CONTACT_ERROR } from "@/lib/userErrors";
 import { GlassSelect } from "@/components/ui/GlassSelect";
+import { DobDatePicker } from "@/components/ui/DobDatePicker";
 import { FLUID_EASE } from "@/components/motion/MotionPrimitives";
 
 type AuthMode = "signin" | "signup" | "forgot";
@@ -96,7 +97,7 @@ export function AuthPanel({
     setErrorAction(null);
     setFieldErrors({});
     setNotice(null);
-    if (nextMode === "forgot") {
+    if (nextMode === "forgot" || nextMode === "signup") {
       setPassword("");
       setConfirmPassword("");
     }
@@ -351,6 +352,31 @@ export function AuthPanel({
         }
 
         if (msg.includes("invalid login credentials")) {
+          try {
+            const checkRes = await fetch("/api/auth/check-email", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: trimmedEmail }),
+            });
+            if (checkRes.ok) {
+              const checkData = (await checkRes.json()) as {
+                exists?: boolean | null;
+              };
+              if (checkData.exists === false) {
+                setError(
+                  "No account exists with this email address. Would you like to create a new account?"
+                );
+                setErrorAction({
+                  label: "Create New Account",
+                  targetMode: "signup",
+                });
+                return;
+              }
+            }
+          } catch (checkErr) {
+            console.error("[AuthPanel check-email]", checkErr);
+          }
+
           setError(
             "Incorrect email or password. Please check your credentials or reset your password."
           );
@@ -535,15 +561,12 @@ export function AuthPanel({
                         <label className="block text-xs font-medium text-slate-300">
                           Date of Birth <span className="text-blue-300">*</span>
                         </label>
-                        <input
-                          type="date"
-                          required
+                        <DobDatePicker
                           value={dateOfBirth}
-                          onChange={(e) => {
-                            setDateOfBirth(e.target.value);
+                          onChange={(val) => {
+                            setDateOfBirth(val);
                             clearFieldError("dateOfBirth");
                           }}
-                          className="glass-subtle mt-2 w-full rounded-xl px-4 py-3 font-mono text-sm text-white focus:border-blue-300/55 focus:outline-none"
                         />
                         {fieldErrors.dateOfBirth && (
                           <p className="mt-1.5 text-xs text-rose-300">

@@ -105,6 +105,7 @@ interface LuminaContextValue {
   mySubmissions: GallerySubmission[];
   votedIds: string[];
   phaseOverride: SiteMode | null;
+  votingOpen: boolean;
   refreshData: () => Promise<void>;
   signOut: () => Promise<void>;
   lockAccountTrack: (track: CompetitionTrack) => Promise<void>;
@@ -154,6 +155,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
   const [phaseOverride, setPhaseOverrideState] = useState<SiteMode | null>(
     null
   );
+  const [votingOpen, setVotingOpen] = useState(false);
 
   const mapPrivateSubmission = useCallback(
     (
@@ -239,6 +241,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
 
         const galleryData = (await galleryRes.json()) as {
           siteMode?: SiteMode | null;
+          votingOpen?: boolean;
           submissions?: GallerySubmission[];
         };
 
@@ -246,6 +249,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
 
         setServiceUnavailable(false);
         setPhaseOverrideState(normalizeSiteMode(galleryData.siteMode ?? null));
+        setVotingOpen(Boolean(galleryData.votingOpen));
         setSubmissions(galleryData.submissions ?? []);
 
         if (!currentUser) {
@@ -887,6 +891,9 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
     async (
       id: string
     ): Promise<{ ok: boolean; requiresAuth?: boolean; error?: string }> => {
+      if (!votingOpen) {
+        return { ok: false, error: "Public voting is currently closed." };
+      }
       if (!supabase) return { ok: false, error: GENERIC_CONTACT_ERROR };
       if (!user) return { ok: false, requiresAuth: true };
 
@@ -928,7 +935,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true };
     },
-    [supabase, user, votedIds]
+    [supabase, user, votedIds, votingOpen]
   );
 
   const value = useMemo<LuminaContextValue>(
@@ -944,6 +951,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
       mySubmissions,
       votedIds,
       phaseOverride,
+      votingOpen,
       refreshData,
       signOut,
       lockAccountTrack,
@@ -966,6 +974,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
       mySubmissions,
       votedIds,
       phaseOverride,
+      votingOpen,
       refreshData,
       signOut,
       lockAccountTrack,

@@ -26,7 +26,7 @@ interface DarkroomLightboxProps {
 }
 
 export function getCategoryLabel(entry: GallerySubmission): string {
-  if (entry.track === "YOUNG") return `Young · ${entry.subjectTag || "General"}`;
+  if (entry.track === "YOUNG") return "Young";
   const found = OPEN_CATEGORIES.find((c) => c.id === entry.category);
   return found ? found.shortName : entry.subjectTag;
 }
@@ -38,7 +38,7 @@ export function DarkroomLightbox({
   onNext,
 }: DarkroomLightboxProps) {
   const router = useRouter();
-  const { votedIds, toggleVote } = useLumina();
+  const { votedIds, toggleVote, votingOpen } = useLumina();
   const [zoomed, setZoomed] = useState(false);
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
@@ -253,32 +253,36 @@ export function DarkroomLightbox({
             </div>
 
             <div className="mt-6 flex items-center gap-2.5 border-t border-blue-200/10 pt-5">
-              <button
-                type="button"
-                onClick={() => void handleVote()}
-                className={`inline-flex flex-1 items-center justify-center gap-2 rounded-full border px-4 py-2.5 text-xs font-medium transition-colors ${
-                  votedIds.includes(entry.id)
-                    ? "border-blue-300/50 bg-[#0466C8]/30 text-blue-100"
-                    : "glass-interactive text-slate-200"
-                }`}
-              >
-                <Heart
-                  className={`h-3.5 w-3.5 ${
+              {votingOpen && (
+                <button
+                  type="button"
+                  onClick={() => void handleVote()}
+                  className={`inline-flex flex-1 items-center justify-center gap-2 rounded-full border px-4 py-2.5 text-xs font-medium transition-colors ${
                     votedIds.includes(entry.id)
-                      ? "fill-blue-300 text-blue-300"
-                      : ""
+                      ? "border-blue-300/50 bg-[#0466C8]/30 text-blue-100"
+                      : "glass-interactive text-slate-200"
                   }`}
-                />
-                <span>Vote</span>
-                <span className="font-mono tabular-nums text-[#9FB5D1]">
-                  {entry.votes}
-                </span>
-              </button>
+                >
+                  <Heart
+                    className={`h-3.5 w-3.5 ${
+                      votedIds.includes(entry.id)
+                        ? "fill-blue-300 text-blue-300"
+                        : ""
+                    }`}
+                  />
+                  <span>Vote</span>
+                  <span className="font-mono tabular-nums text-[#9FB5D1]">
+                    {entry.votes}
+                  </span>
+                </button>
+              )}
 
               <button
                 type="button"
                 onClick={handleShare}
-                className="glass-interactive inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-medium text-slate-200"
+                className={`glass-interactive inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-medium text-slate-200 ${
+                  votingOpen ? "" : "flex-1 justify-center"
+                }`}
               >
                 {copied ? (
                   <>

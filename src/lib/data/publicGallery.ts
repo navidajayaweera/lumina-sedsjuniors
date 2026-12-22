@@ -124,6 +124,7 @@ function mapPublicRow(
 export async function fetchPublicGalleryData(): Promise<{
   submissions: GallerySubmission[];
   siteMode: SiteMode | null;
+  votingOpen: boolean;
 } | null> {
   const adminClient = createAdminSupabaseClient();
   if (!adminClient) return null;
@@ -131,7 +132,7 @@ export async function fetchPublicGalleryData(): Promise<{
   const [settingsRes, subsRes] = await Promise.all([
     adminClient
       .from("competition_settings")
-      .select("phase_override")
+      .select("*")
       .eq("id", 1)
       .maybeSingle(),
     adminClient
@@ -167,6 +168,9 @@ export async function fetchPublicGalleryData(): Promise<{
 
   return {
     siteMode: normalizeSiteMode(settingsRes.data?.phase_override ?? null),
+    votingOpen: Boolean(
+      (settingsRes.data as { voting_open?: boolean } | null)?.voting_open
+    ),
     submissions: rows.map((row) =>
       mapPublicRow(row, voteCounts.get(String(row.id)) ?? 0)
     ),
