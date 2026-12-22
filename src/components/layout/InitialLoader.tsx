@@ -13,16 +13,17 @@ export function InitialLoader() {
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    const minDisplayMs = reduced ? 120 : 450;
-    const exitDurationMs = reduced ? 150 : 420;
-    const maxWaitMs = 1600;
+    const minDisplayMs = reduced ? 60 : 140;
+    const exitDurationMs = reduced ? 120 : 260;
+    const maxWaitMs = 450;
     const startTime = performance.now();
 
     let finished = false;
     let exitTimer = 0;
     let unmountTimer = 0;
+    let fontTimeout = 0;
 
-    // Smooth initial ramp while page resources settle
+    // Smooth initial ramp while page shell settles
     const rampRaf = window.requestAnimationFrame(() => {
       setProgress(76);
     });
@@ -44,19 +45,17 @@ export function InitialLoader() {
     };
 
     const waitForReady = async () => {
-      const loadPromise =
-        document.readyState === "complete"
-          ? Promise.resolve()
-          : new Promise<void>((resolve) => {
-              window.addEventListener("load", () => resolve(), { once: true });
-            });
-
       const fontsPromise =
         "fonts" in document && document.fonts?.ready
-          ? document.fonts.ready.then(() => undefined).catch(() => undefined)
+          ? Promise.race([
+              document.fonts.ready.then(() => undefined).catch(() => undefined),
+              new Promise<void>((resolve) => {
+                fontTimeout = window.setTimeout(resolve, 220);
+              }),
+            ])
           : Promise.resolve();
 
-      await Promise.all([loadPromise, fontsPromise]);
+      await fontsPromise;
       complete();
     };
 
@@ -65,6 +64,7 @@ export function InitialLoader() {
 
     return () => {
       window.cancelAnimationFrame(rampRaf);
+      window.clearTimeout(fontTimeout);
       window.clearTimeout(safetyTimer);
       window.clearTimeout(exitTimer);
       window.clearTimeout(unmountTimer);
@@ -80,7 +80,7 @@ export function InitialLoader() {
       role="status"
       aria-live="polite"
       aria-label="Loading Lumina '26"
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#020817] transition-opacity duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#020817] transition-opacity duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
         isExiting ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
     >
@@ -95,7 +95,7 @@ export function InitialLoader() {
       />
 
       <div
-        className={`relative flex flex-col items-center px-6 transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`relative flex flex-col items-center px-6 transition-transform duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isExiting ? "scale-[0.98]" : "scale-100"
         }`}
       >

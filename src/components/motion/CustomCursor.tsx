@@ -26,6 +26,7 @@ export function CustomCursor() {
 
     let visible = false;
     let interactive = false;
+    let lastTarget: EventTarget | null = null;
     let targetX = -100;
     let targetY = -100;
     let currentX = -100;
@@ -33,20 +34,20 @@ export function CustomCursor() {
     let rafId = 0;
 
     const tick = () => {
-      currentX += (targetX - currentX) * 0.34;
-      currentY += (targetY - currentY) * 0.34;
+      const dx = targetX - currentX;
+      const dy = targetY - currentY;
+      if (Math.abs(dx) <= 0.4 && Math.abs(dy) <= 0.4) {
+        currentX = targetX;
+        currentY = targetY;
+        rafId = 0;
+      } else {
+        currentX += dx * 0.55;
+        currentY += dy * 0.55;
+        rafId = window.requestAnimationFrame(tick);
+      }
 
       const scale = interactive ? 1.35 : 1;
       dot.style.transform = `translate3d(${currentX}px, ${currentY}px, 0) translate(-50%, -50%) scale(${scale})`;
-
-      if (
-        Math.abs(targetX - currentX) > 0.1 ||
-        Math.abs(targetY - currentY) > 0.1
-      ) {
-        rafId = window.requestAnimationFrame(tick);
-      } else {
-        rafId = 0;
-      }
     };
 
     const schedule = () => {
@@ -69,14 +70,17 @@ export function CustomCursor() {
       targetX = e.clientX;
       targetY = e.clientY;
 
-      const isInteractive =
-        e.target instanceof Element &&
-        Boolean(e.target.closest(INTERACTIVE_SELECTOR));
-      if (isInteractive !== interactive) {
-        interactive = isInteractive;
-        dot.style.backgroundColor = interactive
-          ? "rgba(191, 219, 254, 0.95)"
-          : "#e0f2fe";
+      if (e.target !== lastTarget) {
+        lastTarget = e.target;
+        const isInteractive =
+          e.target instanceof Element &&
+          Boolean(e.target.closest(INTERACTIVE_SELECTOR));
+        if (isInteractive !== interactive) {
+          interactive = isInteractive;
+          dot.style.backgroundColor = interactive
+            ? "rgba(191, 219, 254, 0.95)"
+            : "#e0f2fe";
+        }
       }
 
       schedule();

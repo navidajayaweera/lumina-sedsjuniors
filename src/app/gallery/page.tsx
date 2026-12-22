@@ -230,66 +230,68 @@ export default function GalleryPage() {
             {visibleEntries.map((entry) => {
               const voted = votedSet.has(entry.id);
               return (
-                <FadeIn key={entry.id}>
-                  <article className="group overflow-hidden rounded-2xl border border-blue-200/[0.08] bg-[#001233]/70 transition-colors duration-300 hover:border-blue-300/25">
+                <article
+                  key={entry.id}
+                  className="group overflow-hidden rounded-2xl border border-blue-200/[0.08] bg-[#001233]/70 transition-colors duration-300 [contain-intrinsic-size:auto_320px] [content-visibility:auto] hover:border-blue-300/25"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(entry.id)}
+                    className="block w-full text-left"
+                  >
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#020611]">
+                      <img
+                        src={entry.imageUrl}
+                        alt={entry.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                      />
+                      {entry.awardLabel && activeMode === "WINNERS" && (
+                        <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-amber-300 backdrop-blur-md">
+                          <Award className="h-3 w-3" />
+                          {entry.awardLabel}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+
+                  <div className="flex items-center justify-between gap-2.5 border-t border-blue-200/[0.06] px-3.5 py-2.5">
                     <button
                       type="button"
                       onClick={() => setSelectedId(entry.id)}
-                      className="block w-full text-left"
+                      className="min-w-0 flex-1 text-left"
                     >
-                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#020611]">
-                        <img
-                          src={entry.imageUrl}
-                          alt={entry.title}
-                          loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
-                        />
-                        {entry.awardLabel && activeMode === "WINNERS" && (
-                          <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-amber-300 backdrop-blur-md">
-                            <Award className="h-3 w-3" />
-                            {entry.awardLabel}
-                          </span>
-                        )}
-                      </div>
+                      <h2 className="truncate text-[13px] font-semibold text-white transition-colors group-hover:text-blue-200">
+                        {entry.title}
+                      </h2>
+                      <p className="mt-0.5 truncate text-[11px] text-[#7E98B8]">
+                        {entry.photographerName} · {getCategoryLabel(entry)}
+                      </p>
                     </button>
 
-                    <div className="flex items-center justify-between gap-2.5 border-t border-blue-200/[0.06] px-3.5 py-2.5">
+                    {votingOpen && (
                       <button
                         type="button"
-                        onClick={() => setSelectedId(entry.id)}
-                        className="min-w-0 flex-1 text-left"
+                        onClick={() => void handleVote(entry.id)}
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                          voted
+                            ? "border-blue-300/45 bg-blue-500/20 text-blue-200"
+                            : "border-blue-200/15 bg-[#001845]/55 text-[#9FB5D1] hover:text-white"
+                        }`}
                       >
-                        <h2 className="truncate text-[13px] font-semibold text-white transition-colors group-hover:text-blue-200">
-                          {entry.title}
-                        </h2>
-                        <p className="mt-0.5 truncate text-[11px] text-[#7E98B8]">
-                          {entry.photographerName} · {getCategoryLabel(entry)}
-                        </p>
-                      </button>
-
-                      {votingOpen && (
-                        <button
-                          type="button"
-                          onClick={() => void handleVote(entry.id)}
-                          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors ${
-                            voted
-                              ? "border-blue-300/45 bg-blue-500/20 text-blue-200"
-                              : "border-blue-200/15 bg-[#001845]/55 text-[#9FB5D1] hover:text-white"
+                        <Heart
+                          className={`h-3.5 w-3.5 ${
+                            voted ? "fill-blue-300 text-blue-300" : ""
                           }`}
-                        >
-                          <Heart
-                            className={`h-3.5 w-3.5 ${
-                              voted ? "fill-blue-300 text-blue-300" : ""
-                            }`}
-                          />
-                          <span className="font-mono text-[11px] tabular-nums">
-                            {entry.votes}
-                          </span>
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                </FadeIn>
+                        />
+                        <span className="font-mono text-[11px] tabular-nums">
+                          {entry.votes}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </article>
               );
             })}
           </div>

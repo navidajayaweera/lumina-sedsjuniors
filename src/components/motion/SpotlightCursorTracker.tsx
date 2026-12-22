@@ -14,6 +14,7 @@ export function SpotlightCursorTracker() {
 
     let rafId = 0;
     let activeCard: HTMLElement | null = null;
+    let lastTarget: EventTarget | null = null;
     let cachedRect: DOMRect | null = null;
     let pendingCard: HTMLElement | null = null;
     let pendingX = 0;
@@ -35,19 +36,28 @@ export function SpotlightCursorTracker() {
       if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
       const target = e.target;
       if (!(target instanceof Element)) return;
-      const card = target.closest(".card-spotlight-hover");
-      if (!(card instanceof HTMLElement)) {
-        activeCard = null;
-        cachedRect = null;
-        return;
+
+      if (target !== lastTarget) {
+        lastTarget = target;
+        const card = target.closest(".card-spotlight-hover");
+        if (!(card instanceof HTMLElement)) {
+          activeCard = null;
+          cachedRect = null;
+          return;
+        }
+        if (card !== activeCard) {
+          activeCard = card;
+          cachedRect = card.getBoundingClientRect();
+        }
       }
 
-      if (card !== activeCard || !cachedRect) {
-        activeCard = card;
-        cachedRect = card.getBoundingClientRect();
+      if (!activeCard) return;
+
+      if (!cachedRect) {
+        cachedRect = activeCard.getBoundingClientRect();
       }
 
-      pendingCard = card;
+      pendingCard = activeCard;
       pendingX = e.clientX - cachedRect.left;
       pendingY = e.clientY - cachedRect.top;
 

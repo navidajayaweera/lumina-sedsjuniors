@@ -138,7 +138,8 @@ function getPublicUrl(path: string | null | undefined): string {
 
 export function LuminaProvider({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => createClient(), []);
-  const loadSeqRef = useRef(0);
+  const gallerySeqRef = useRef(0);
+  const userSeqRef = useRef(0);
   const lastAuthUserIdRef = useRef<string | null | undefined>(undefined);
 
   const [user, setUser] = useState<User | null>(null);
@@ -219,47 +220,64 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const loadData = useCallback(
-    async (currentUser: User | null) => {
-      if (!supabase) {
+  const loadPublicGallery = useCallback(async (bypassCache = false) => {
+    const seq = ++gallerySeqRef.current;
+    setDataLoading(true);
+    try {
+      const galleryRes = await fetch(
+        "/api/gallery",
+        bypassCache ? { cache: "no-store" } : undefined
+      );
+
+      if (seq !== gallerySeqRef.current) return;
+
+      if (!galleryRes.ok) {
         setServiceUnavailable(true);
-        setDataLoading(false);
         return;
       }
 
-      const seq = ++loadSeqRef.current;
-      setDataLoading(true);
+      const galleryData = (await galleryRes.json()) as {
+        siteMode?: SiteMode | null;
+        votingOpen?: boolean;
+        submissions?: GallerySubmission[];
+      };
+
+      if (seq !== gallerySeqRef.current) return;
+
+      setServiceUnavailable(false);
+      setPhaseOverrideState(normalizeSiteMode(galleryData.siteMode ?? null));
+      setVotingOpen(Boolean(galleryData.votingOpen));
+      setSubmissions(galleryData.submissions ?? []);
+    } catch (err) {
+      console.error("[LuminaProvider loadPublicGallery]", err);
+      if (seq === gallerySeqRef.current) {
+        setServiceUnavailable(true);
+      }
+    } finally {
+      if (seq === gallerySeqRef.current) {
+        setDataLoading(false);
+      }
+    }
+  }, []);
+
+  const loadUserData = useCallback(
+    async (currentUser: User | null) => {
+      if (!currentUser) {
+        userSeqRef.current++;
+        setUserRole("competitor");
+        setCompetitorProfile(null);
+        setMySubmissions([]);
+        setVotedIds([]);
+        return;
+      }
+
+      if (!supabase) {
+        setServiceUnavailable(true);
+        return;
+      }
+
+      const seq = ++userSeqRef.current;
       try {
-        const galleryRes = await fetch("/api/gallery", { cache: "no-store" });
-
-        if (seq !== loadSeqRef.current) return;
-
-        if (!galleryRes.ok) {
-          setServiceUnavailable(true);
-          return;
-        }
-
-        const galleryData = (await galleryRes.json()) as {
-          siteMode?: SiteMode | null;
-          votingOpen?: boolean;
-          submissions?: GallerySubmission[];
-        };
-
-        if (seq !== loadSeqRef.current) return;
-
-        setServiceUnavailable(false);
-        setPhaseOverrideState(normalizeSiteMode(galleryData.siteMode ?? null));
-        setVotingOpen(Boolean(galleryData.votingOpen));
-        setSubmissions(galleryData.submissions ?? []);
-
-        if (!currentUser) {
-          setUserRole("competitor");
-          setCompetitorProfile(null);
-          setMySubmissions([]);
-          setVotedIds([]);
-          return;
-        }
-
         const [roleRes, profileRes, mySubsRes, myVotesRes] = await Promise.all([
           supabase
             .from("user_roles")
@@ -284,7 +302,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
             .eq("voter_key", currentUser.id),
         ]);
 
-        if (seq !== loadSeqRef.current) return;
+        if (seq !== userSeqRef.current) return;
 
         const role: AppRole =
           roleRes.data?.role === "admin" ? "admin" : "competitor";
@@ -370,7 +388,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
           resolvedProfile = fallbackProfile;
         }
 
-        if (seq !== loadSeqRef.current) return;
+        if (seq !== userSeqRef.current) return;
 
         setCompetitorProfile(resolvedProfile);
         setVotedIds((myVotesRes.data ?? []).map((v) => v.submission_id));
@@ -384,24 +402,28 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
           )
         );
       } catch (err) {
-        console.error("[LuminaProvider loadData]", err);
-        if (seq === loadSeqRef.current) {
-          setServiceUnavailable(true);
-        }
-      } finally {
-        if (seq === loadSeqRef.current) {
-          setDataLoading(false);
-        }
+        console.error("[LuminaProvider loadUserData]", err);
       }
     },
     [supabase, mapPrivateSubmission]
   );
 
+  const loadData = useCallback(
+    async (currentUser: User | null, bypassCache = false) => {
+      await Promise.all([
+        loadPublicGallery(bypassCache),
+        loadUserData(currentUser),
+      ]);
+    },
+    [loadPublicGallery, loadUserData]
+  );
+
   useEffect(() => {
+    void loadPublicGallery(false);
+
     if (!supabase) {
       setServiceUnavailable(true);
       setAuthLoading(false);
-      setDataLoading(false);
       return;
     }
 
@@ -415,14 +437,15 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
         lastAuthUserIdRef.current = current?.id ?? null;
         setUser(current);
         setAuthLoading(false);
-        void loadData(current);
+        if (current) {
+          void loadUserData(current);
+        }
       })
       .catch(() => {
         if (!mounted) return;
         lastAuthUserIdRef.current = null;
         setUser(null);
         setAuthLoading(false);
-        void loadData(null);
       });
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
@@ -439,6 +462,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
 
       if (event === "SIGNED_OUT") {
         lastAuthUserIdRef.current = null;
+        userSeqRef.current++;
         setUserRole("competitor");
         setCompetitorProfile(null);
         setMySubmissions([]);
@@ -452,7 +476,7 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
         nextId !== lastAuthUserIdRef.current
       ) {
         lastAuthUserIdRef.current = nextId;
-        void loadData(nextUser);
+        void loadUserData(nextUser);
       }
     });
 
@@ -460,10 +484,10 @@ export function LuminaProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
       sub.subscription.unsubscribe();
     };
-  }, [supabase, loadData]);
+  }, [supabase, loadPublicGallery, loadUserData]);
 
   const refreshData = useCallback(async () => {
-    await loadData(user);
+    await loadData(user, true);
   }, [loadData, user]);
 
   const signOut = useCallback(async () => {

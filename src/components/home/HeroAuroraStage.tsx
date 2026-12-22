@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { memo, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BookOpen, ChevronDown } from "lucide-react";
 import { FadeIn } from "@/components/motion/MotionPrimitives";
@@ -53,38 +53,9 @@ const STAR_GROUPS = (() => {
   return { staticStars, twinkleA, twinkleB, twinkleC };
 })();
 
-export function HeroAuroraStage() {
-  const { phaseOverride } = useLumina();
-  const [now, setNow] = useState<Date | null>(null);
-
-  useEffect(() => {
-    setNow(new Date());
-    const id = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const phaseInfo = now ? getCompetitionPhase(now, phaseOverride) : null;
-  const countdown = phaseInfo && now
-    ? {
-        label: phaseInfo.countdownLabel,
-        units: getCountdownUnits(phaseInfo.countdownTargetIso, now),
-      }
-    : {
-        label: "Submissions Countdown",
-        units: [
-          { label: "Days", value: "--" },
-          { label: "Hours", value: "--" },
-          { label: "Minutes", value: "--" },
-          { label: "Seconds", value: "--" },
-        ],
-      };
-
-  const primaryCta = phaseInfo
-    ? { href: phaseInfo.ctaHref, label: phaseInfo.ctaLabel }
-    : { href: "/submit", label: "Submit Photograph" };
-
+const HeroScenicBackdrop = memo(function HeroScenicBackdrop() {
   return (
-    <section className="relative -mt-20 overflow-hidden pb-16 pt-40 sm:-mt-24 sm:pt-52">
+    <>
       {/* Full-bleed Nocturnal Cobalt-Sapphire Aurora Sky-Wash */}
       <div
         aria-hidden="true"
@@ -195,7 +166,6 @@ export function HeroAuroraStage() {
               alt=""
               draggable={false}
               decoding="async"
-              fetchPriority="high"
               className="h-full w-full scale-[1.1] object-cover brightness-110"
             />
           </div>
@@ -216,7 +186,6 @@ export function HeroAuroraStage() {
           alt=""
           draggable={false}
           decoding="async"
-          fetchPriority="high"
           className="absolute bottom-[16%] left-[-12%] z-[3] h-auto w-[125%] -scale-x-100 select-none opacity-85 brightness-[0.8] sm:bottom-0 sm:left-0 sm:w-[78%] sm:opacity-80 sm:brightness-[0.75] lg:w-[62%]"
         />
         <img
@@ -224,7 +193,6 @@ export function HeroAuroraStage() {
           alt=""
           draggable={false}
           decoding="async"
-          fetchPriority="high"
           className="absolute bottom-[16%] right-[-14%] z-[4] h-auto w-[135%] select-none opacity-95 contrast-[1.05] sm:bottom-0 sm:right-0 sm:w-[88%] sm:opacity-90 lg:w-[74%]"
         />
 
@@ -253,7 +221,6 @@ export function HeroAuroraStage() {
             alt=""
             draggable={false}
             decoding="async"
-            fetchPriority="high"
             className="relative z-10 h-auto w-full"
           />
         </div>
@@ -268,6 +235,106 @@ export function HeroAuroraStage() {
           }}
         />
       </div>
+    </>
+  );
+});
+
+function HeroLiveControls() {
+  const { phaseOverride } = useLumina();
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setNow(new Date());
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const phaseInfo = now ? getCompetitionPhase(now, phaseOverride) : null;
+  const countdown =
+    phaseInfo && now
+      ? {
+          label: phaseInfo.countdownLabel,
+          units: getCountdownUnits(phaseInfo.countdownTargetIso, now),
+        }
+      : {
+          label: "Submissions Countdown",
+          units: [
+            { label: "Days", value: "--" },
+            { label: "Hours", value: "--" },
+            { label: "Minutes", value: "--" },
+            { label: "Seconds", value: "--" },
+          ],
+        };
+
+  const primaryCta = phaseInfo
+    ? { href: phaseInfo.ctaHref, label: phaseInfo.ctaLabel }
+    : { href: "/submit", label: "Submit Photograph" };
+
+  return (
+    <>
+      {/* Primary & Secondary CTAs */}
+      <FadeIn immediate delay={0.18} yOffset={14}>
+        <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
+          <Link
+            href={primaryCta.href}
+            className="cta-primary inline-flex h-12 w-[252px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-sm font-semibold"
+          >
+            {primaryCta.label}
+            <ArrowRight className="h-4 w-4 shrink-0" />
+          </Link>
+
+          <Link
+            href="/overview"
+            className="glass-interactive inline-flex h-12 w-[252px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-sm font-medium text-slate-100"
+          >
+            <BookOpen className="h-4 w-4 shrink-0 text-blue-300" />
+            Competition Overview
+          </Link>
+        </div>
+      </FadeIn>
+
+      {/* Live Submission Window Countdown */}
+      <FadeIn immediate delay={0.24} yOffset={16}>
+        <div className="mx-auto mt-20 max-w-[680px]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/15 bg-[#001233]/85 px-4 py-1.5">
+            <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-blue-200">
+              {countdown.label}
+            </span>
+          </div>
+
+          <div className="mt-5 grid grid-cols-4 gap-3 sm:gap-4">
+            {countdown.units.map((unit) => (
+              <div
+                key={unit.label}
+                className="card-spotlight-hover card-spotlight-soft rounded-2xl px-3 py-4 sm:px-5 sm:py-6"
+              >
+                <p className="stat-cobalt-glow font-mono text-2xl font-bold tabular-nums text-white sm:text-4xl">
+                  {unit.value}
+                </p>
+                <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[#7E98B8] sm:text-[11px]">
+                  {unit.label}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <a
+            href="#about"
+            aria-label="Scroll down"
+            className="mx-auto mt-10 flex h-11 w-11 items-center justify-center text-blue-100/90 transition-colors hover:text-white"
+          >
+            <ChevronDown className="animate-scroll-cue h-5 w-5" />
+          </a>
+        </div>
+      </FadeIn>
+    </>
+  );
+}
+
+export function HeroAuroraStage() {
+  return (
+    <section className="relative -mt-20 overflow-hidden pb-16 pt-40 sm:-mt-24 sm:pt-52">
+      <HeroScenicBackdrop />
 
       <div className="relative z-10 mx-auto max-w-[1200px] px-4 text-center sm:px-6">
         {/* Official Lumina '26 Logo + Hero Title */}
@@ -295,67 +362,12 @@ export function HeroAuroraStage() {
               width={104}
               height={48}
               decoding="async"
-              fetchPriority="high"
               className="h-10 w-auto object-contain opacity-95 sm:h-12"
             />
           </div>
         </FadeIn>
 
-        {/* Primary & Secondary CTAs */}
-        <FadeIn immediate delay={0.18} yOffset={14}>
-          <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
-            <Link
-              href={primaryCta.href}
-              className="cta-primary inline-flex h-12 w-[252px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-sm font-semibold"
-            >
-              {primaryCta.label}
-              <ArrowRight className="h-4 w-4 shrink-0" />
-            </Link>
-
-            <Link
-              href="/overview"
-              className="glass-interactive inline-flex h-12 w-[252px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-sm font-medium text-slate-100"
-            >
-              <BookOpen className="h-4 w-4 shrink-0 text-blue-300" />
-              Competition Overview
-            </Link>
-          </div>
-        </FadeIn>
-
-        {/* Live Submission Window Countdown */}
-        <FadeIn immediate delay={0.24} yOffset={16}>
-          <div className="mx-auto mt-20 max-w-[680px]">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/15 bg-[#001233]/75 px-4 py-1.5 backdrop-blur-md">
-              <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-blue-200">
-                {countdown.label}
-              </span>
-            </div>
-
-            <div className="mt-5 grid grid-cols-4 gap-3 sm:gap-4">
-              {countdown.units.map((unit) => (
-                <div
-                  key={unit.label}
-                  className="card-spotlight-hover card-spotlight-soft rounded-2xl px-3 py-4 sm:px-5 sm:py-6"
-                >
-                  <p className="stat-cobalt-glow font-mono text-2xl font-bold tabular-nums text-white sm:text-4xl">
-                    {unit.value}
-                  </p>
-                  <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[#7E98B8] sm:text-[11px]">
-                    {unit.label}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <a
-              href="#about"
-              aria-label="Scroll down"
-              className="mx-auto mt-10 flex h-11 w-11 items-center justify-center text-blue-100/90 transition-colors hover:text-white"
-            >
-              <ChevronDown className="animate-scroll-cue h-5 w-5" />
-            </a>
-          </div>
-        </FadeIn>
+        <HeroLiveControls />
       </div>
     </section>
   );

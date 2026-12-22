@@ -63,6 +63,7 @@ export function LuminaLogoGlow({
     let left = 0;
     let top = 0;
     let pad = 0;
+    let rectDirty = false;
     const measure = () => {
       const r = wrap.getBoundingClientRect();
       w = r.width || 1;
@@ -72,6 +73,7 @@ export function LuminaLogoGlow({
       pad = Math.round(Math.max(w, h) * 0.45);
       raysWrap.style.inset = `${-pad}px`;
       rays.style.inset = `${pad}px`;
+      rectDirty = false;
     };
     measure();
 
@@ -85,21 +87,29 @@ export function LuminaLogoGlow({
       raysWrap.style.opacity = "0";
     };
 
+    // Always paint static ambient bloom immediately at 0% idle CPU
+    applyStaticGlow();
+
     if (lightweight) {
-      applyStaticGlow();
       return;
     }
 
-    const t = { x: w * 0.5, y: h * 0.5, near: 0, hasPointer: false };
-    const s = { x: w * 0.5, y: h * 0.5, near: 0, speed: 0 };
+    const t = { x: w * 0.5, y: h * 0.48, near: 0, hasPointer: false };
+    const s = { x: w * 0.5, y: h * 0.48, near: 0, speed: 0 };
     let lastX = 0;
     let lastY = 0;
     let rafId = 0;
-    let lastFrameTime = 0;
     let visible = true;
+
+    const schedule = () => {
+      if (!rafId && visible && !document.hidden) {
+        rafId = requestAnimationFrame(render);
+      }
+    };
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+      if (rectDirty) measure();
       const dx = e.clientX - left;
       const dy = e.clientY - top;
       const ex = Math.max(0, -dx, dx - w);
@@ -115,37 +125,32 @@ export function LuminaLogoGlow({
       );
       lastX = e.clientX;
       lastY = e.clientY;
+      schedule();
     };
     const onLeave = () => {
       t.near = 0;
+      t.x = w * 0.5;
+      t.y = h * 0.48;
+      schedule();
     };
-    const onScrollResize = () => measure();
+    const markRectDirty = () => {
+      rectDirty = true;
+    };
 
     const render = (time: number) => {
       rafId = 0;
       if (!visible || document.hidden) return;
 
-      // Throttle to ~30fps: silky for ambient light drift while halving GPU paint work
-      if (time - lastFrameTime < 32) {
-        rafId = requestAnimationFrame(render);
-        return;
-      }
-      lastFrameTime = time;
-
-      s.x += (t.x - s.x) * 0.14;
-      s.y += (t.y - s.y) * 0.14;
-      s.near += (t.near - s.near) * 0.1;
-      s.speed *= 0.9;
+      s.x += (t.x - s.x) * 0.16;
+      s.y += (t.y - s.y) * 0.16;
+      s.near += (t.near - s.near) * 0.12;
+      s.speed *= 0.86;
 
       const sec = time / 1000;
-      const breathe = 0.5 + 0.5 * Math.sin(sec * 0.9);
-      const ambient = 0.22 + 0.07 * breathe;
-      const power = Math.min(1, ambient + s.near * 0.4 + s.speed * 0.15);
+      const power = Math.min(1, 0.24 + s.near * 0.44 + s.speed * 0.15);
 
-      const cx = t.hasPointer ? s.x : w * (0.5 + 0.32 * Math.sin(sec * 0.35));
-      const cy = t.hasPointer ? s.y : h * (0.45 + 0.12 * Math.cos(sec * 0.5));
-
-      const ang = sec * 6 + (cx / w) * 40;
+      const cx = t.hasPointer ? s.x : w * 0.5;
+      const cy = t.hasPointer ? s.y : h * 0.48;
       const cxp = `${cx.toFixed(1)}px`;
       const cyp = `${cy.toFixed(1)}px`;
 
@@ -154,23 +159,28 @@ export function LuminaLogoGlow({
       innerGlow.style.opacity = String(0.55 + 0.45 * power);
 
       // 2) soft halo hugging the letter shapes
-      halo.style.background = `radial-gradient(circle at ${cxp} ${cyp}, rgba(191,219,254,${(0.6 * power).toFixed(3)}) 0px, rgba(59,130,246,${(0.42 * power + 0.06).toFixed(3)}) ${(w * 0.22).toFixed(0)}px, rgba(4,102,200,${(0.22 + 0.1 * breathe).toFixed(3)}) ${(w * 0.7).toFixed(0)}px)`;
+      halo.style.background = `radial-gradient(circle at ${cxp} ${cyp}, rgba(191,219,254,${(0.6 * power).toFixed(3)}) 0px, rgba(59,130,246,${(0.42 * power + 0.06).toFixed(3)}) ${(w * 0.22).toFixed(0)}px, rgba(4,102,200,0.22) ${(w * 0.7).toFixed(0)}px)`;
       halo.style.opacity = String(0.55 + 0.45 * power);
 
-      // 3) god-rays radiating from the cursor through the letters
-      const rayA = (0.32 + 0.4 * power).toFixed(3);
-      raysWrap.style.opacity = String(0.15 + 0.6 * power);
-      const pcx = `${(cx + pad).toFixed(1)}px`;
-      const pcy = `${(cy + pad).toFixed(1)}px`;
-      const fade = `radial-gradient(circle at ${pcx} ${pcy}, #000 0px, rgba(0,0,0,0.75) ${(w * 0.25).toFixed(0)}px, transparent ${(w * (0.55 + 0.15 * power)).toFixed(0)}px)`;
-      raysWrap.style.webkitMaskImage = fade;
-      raysWrap.style.maskImage = fade;
-      rays.style.transformOrigin = `${cxp} ${cyp}`;
-      rays.style.transform = `scale(${(1.08 + 0.06 * power + 0.015 * Math.sin(sec * 1.3)).toFixed(3)})`;
-      rays.style.background = [
-        `repeating-conic-gradient(from ${ang.toFixed(1)}deg at ${cxp} ${cyp}, rgba(224,242,254,${rayA}) 0deg, rgba(147,197,253,0) 3deg, rgba(147,197,253,0) 11deg, rgba(224,242,254,${rayA}) 14deg)`,
-        `repeating-conic-gradient(from ${(-ang * 0.6 + 7).toFixed(1)}deg at ${cxp} ${cyp}, rgba(96,165,250,${(0.7 * power).toFixed(3)}) 0deg, rgba(96,165,250,0) 5deg, rgba(96,165,250,0) 17deg, rgba(96,165,250,${(0.7 * power).toFixed(3)}) 23deg)`,
-      ].join(",");
+      // 3) god-rays only while the pointer is near the wordmark
+      if (s.near > 0.02) {
+        const ang = sec * 6 + (cx / w) * 40;
+        const rayA = (0.32 + 0.4 * power).toFixed(3);
+        raysWrap.style.opacity = String(Math.min(0.75, s.near * (0.3 + 0.45 * power)));
+        const pcx = `${(cx + pad).toFixed(1)}px`;
+        const pcy = `${(cy + pad).toFixed(1)}px`;
+        const fade = `radial-gradient(circle at ${pcx} ${pcy}, #000 0px, rgba(0,0,0,0.75) ${(w * 0.25).toFixed(0)}px, transparent ${(w * (0.55 + 0.15 * power)).toFixed(0)}px)`;
+        raysWrap.style.webkitMaskImage = fade;
+        raysWrap.style.maskImage = fade;
+        rays.style.transformOrigin = `${cxp} ${cyp}`;
+        rays.style.transform = `scale(${(1.08 + 0.06 * power).toFixed(3)})`;
+        rays.style.background = [
+          `repeating-conic-gradient(from ${ang.toFixed(1)}deg at ${cxp} ${cyp}, rgba(224,242,254,${rayA}) 0deg, rgba(147,197,253,0) 3deg, rgba(147,197,253,0) 11deg, rgba(224,242,254,${rayA}) 14deg)`,
+          `repeating-conic-gradient(from ${(-ang * 0.6 + 7).toFixed(1)}deg at ${cxp} ${cyp}, rgba(96,165,250,${(0.7 * power).toFixed(3)}) 0deg, rgba(96,165,250,0) 5deg, rgba(96,165,250,0) 17deg, rgba(96,165,250,${(0.7 * power).toFixed(3)}) 23deg)`,
+        ].join(",");
+      } else {
+        raysWrap.style.opacity = "0";
+      }
 
       // 4) subtle drift of the whole wordmark opposite the light
       const nx = (cx / w - 0.5) * 2;
@@ -179,11 +189,13 @@ export function LuminaLogoGlow({
       const my = -ny * 0.5 * (0.4 + s.near);
       stage.style.transform = `perspective(900px) translate3d(${mx.toFixed(2)}px, ${my.toFixed(2)}px, 0) rotateY(${(nx * 0.5 * s.near).toFixed(2)}deg) rotateX(${(-ny * 0.4 * s.near).toFixed(2)}deg)`;
 
-      rafId = requestAnimationFrame(render);
-    };
+      const settled =
+        Math.abs(t.x - s.x) < 0.35 &&
+        Math.abs(t.y - s.y) < 0.35 &&
+        Math.abs(t.near - s.near) < 0.008 &&
+        s.speed < 0.01;
 
-    const start = () => {
-      if (!rafId && visible && !document.hidden) {
+      if (!settled) {
         rafId = requestAnimationFrame(render);
       }
     };
@@ -192,36 +204,35 @@ export function LuminaLogoGlow({
       if (document.hidden && rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
-      } else if (!document.hidden && visible) {
-        start();
       }
     };
 
     const io = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       if (visible) {
-        measure();
-        start();
+        rectDirty = true;
+      } else if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
       }
     });
     io.observe(wrap);
-    const ro = new ResizeObserver(onScrollResize);
+    const ro = new ResizeObserver(markRectDirty);
     ro.observe(wrap);
 
     window.addEventListener("pointermove", onMove, { passive: true });
-    window.addEventListener("scroll", onScrollResize, { passive: true });
-    window.addEventListener("resize", onScrollResize);
+    window.addEventListener("scroll", markRectDirty, { passive: true });
+    window.addEventListener("resize", markRectDirty);
     document.documentElement.addEventListener("mouseleave", onLeave);
     document.addEventListener("visibilitychange", onVisibilityChange);
-    start();
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
       io.disconnect();
       ro.disconnect();
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("scroll", onScrollResize);
-      window.removeEventListener("resize", onScrollResize);
+      window.removeEventListener("scroll", markRectDirty);
+      window.removeEventListener("resize", markRectDirty);
       document.documentElement.removeEventListener("mouseleave", onLeave);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
@@ -237,7 +248,7 @@ export function LuminaLogoGlow({
         {/* halo: letter-shaped bloom */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-[80px] mix-blend-screen blur-[18px]"
+          className="pointer-events-none absolute -inset-[80px] mix-blend-screen blur-[12px]"
         >
           <div
             ref={haloRef}

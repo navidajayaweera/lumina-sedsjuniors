@@ -124,6 +124,7 @@ export function CosmicBackdrop() {
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#020817]"
+      style={{ contain: "strict" }}
     >
       {/* Nocturnal Midnight Navy base (#020817 -> #001233 -> #001845) */}
       <div
